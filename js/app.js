@@ -530,8 +530,24 @@
   // ================= Instalación y modo sin internet =================
   let installEvent = null;
   window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvent = e; if (tab === 'hoy') render(); });
+
+  // ---- Actualizaciones automáticas ----
+  // updateViaCache 'none': el celular siempre pregunta a internet si hay versión nueva.
+  // Al volver a la app (iPhone la "despierta" sin recargar) se vuelve a revisar.
+  // Cuando llega la versión nueva se recarga sola, salvo que estés a la mitad de algo.
+  let swReg = null, hadController = !!(navigator.serviceWorker && navigator.serviceWorker.controller), pendingReload = false;
+  const safeReload = () => { if (document.querySelector('.modal-wrap')) { pendingReload = true; return; } location.reload(); };
   if ('serviceWorker' in navigator && location.protocol !== 'file:') {
-    window.addEventListener('load', () => navigator.serviceWorker.register('sw.js').catch(() => {}));
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController) safeReload(); hadController = true; });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'visible') return;
+      if (pendingReload) return safeReload();
+      if (swReg) swReg.update().catch(() => {});
+    });
+    setInterval(() => { if (pendingReload) safeReload(); }, 5000);
+  }
+  if ('serviceWorker' in navigator && location.protocol !== 'file:') {
+    window.addEventListener('load', () => navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((r) => { swReg = r; }).catch(() => {}));
   }
 
   tab = location.hash.replace(/^#\/?/, '') || 'hoy';
