@@ -258,3 +258,15 @@ mark { background: none; color: var(--brand); font-weight: 750; }
   max-width: calc(100% - 32px); box-shadow: 0 8px 24px rgba(0,0,0,.22); white-space: nowrap;
 }
 #toast.show { transform: translate(-50%, 0); opacity: 1; visibility: visible; transition: transform .2s ease-out, opacity .2s ease-out, visibility 0s; }
+
+/* ---------- Íconos de línea (en lugar de emojis) ---------- */
+.mi { display: inline-flex; vertical-align: -3px; margin-right: 4px; color: var(--muted); }
+.mi svg { width: 16px; height: 16px; }
+.chip svg { width: 16px; height: 16px; flex: none; }
+.method button span { display: grid; place-items: center; height: 30px; }
+.method button span svg { width: 28px; height: 28px; }
+.banner .e { display: grid; place-items: center; width: 40px; height: 40px; border-radius: 12px; background: var(--brand-soft); color: var(--brand-d); flex: none; }
+.banner .e svg { width: 22px; height: 22px; }
+.banner .x svg { width: 18px; height: 18px; }
+.empty .art { display: grid; place-items: center; width: 64px; height: 64px; margin: 0 auto; border-radius: 20px; background: var(--grad); }
+.empty .art svg { width: 38px; height: 38px; }

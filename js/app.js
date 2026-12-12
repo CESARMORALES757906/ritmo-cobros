@@ -16,9 +16,15 @@
     left: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M15 5l-7 7 7 7"/></svg>',
     right: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round" stroke-linejoin="round"><path d="M9 5l7 7-7 7"/></svg>',
     x: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.4" stroke-linecap="round"><path d="M6 6l12 12M18 6 6 18"/></svg>',
+    cash: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v5M18 9.5v5"/></svg>',
+    bank: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M3 9.5 12 4l9 5.5M4.5 10v8M9.5 10v8M14.5 10v8M19.5 10v8M3 20h18"/></svg>',
+    share: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v12M7.5 7.5 12 3l4.5 4.5M5 12v7a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2v-7"/></svg>',
+    phone: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M11 18.5h2"/></svg>',
+    spark: '<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round"><path d="M12 3v4M12 17v4M3 12h4M17 12h4M6.3 6.3l2.4 2.4M15.3 15.3l2.4 2.4M6.3 17.7l2.4-2.4M15.3 8.7l2.4-2.4"/></svg>',
     wave: '<svg viewBox="0 0 48 48" fill="#fff"><rect x="6" y="18" width="5" height="12" rx="2.5"/><rect x="14" y="10" width="5" height="28" rx="2.5"/><rect x="22" y="4" width="5" height="40" rx="2.5"/><rect x="30" y="12" width="5" height="24" rx="2.5"/><rect x="38" y="19" width="5" height="10" rx="2.5"/></svg>'
   };
-  const METHOD = { efectivo: { icon: '💵', label: 'Efectivo' }, transferencia: { icon: '🏦', label: 'Transferencia' } };
+  const METHOD = { efectivo: { label: 'Efectivo' }, transferencia: { label: 'Transferencia' } };
+  const mIcon = (m) => `<span class="mi">${m === 'efectivo' ? ICON.cash : ICON.bank}</span>`;
   const avatar = (name, cls = '') => `<span class="av ${cls}" style="background:${U.avatarColor(name)}">${esc(U.initials(name))}</span>`;
 
   // ================= Utilidades de interfaz =================
@@ -61,8 +67,8 @@
     const file = new File([blob], filename, { type: blob.type });
     const canShare = !!(navigator.canShare && navigator.canShare({ files: [file] }));
     const buttons = [];
-    if (canShare) buttons.push({ label: '📤 Compartir / Guardar', cls: 'primary', value: 'share' });
-    buttons.push({ label: '⬇️ Descargar', cls: canShare ? '' : 'primary', value: 'download' });
+    if (canShare) buttons.push({ label: 'Compartir / Guardar', cls: 'primary', value: 'share' });
+    buttons.push({ label: 'Descargar', cls: canShare ? '' : 'primary', value: 'download' });
     buttons.push({ label: 'Cerrar', cls: 'ghost', value: null });
     const how = await modal({ title, html: `<p><b>${esc(filename)}</b></p><p>${canShare ? 'Mándalo por WhatsApp o correo, o guárdalo en Archivos.' : 'Se guardará en tus descargas.'}</p>`, buttons });
     if (how === 'share') { try { await navigator.share({ files: [file], title: filename }); return; } catch (e) { if (e.name === 'AbortError') return; } }
@@ -111,15 +117,15 @@
       <h1>Ritmo</h1>
       <p>Los cobros de tus clases, sin libreta.</p>
       <div class="feat">
-        <div>🔎 Escribe 2 letras y aparece tu alumna</div>
-        <div>💸 Cobra en 2 toques, se guarda solo</div>
-        <div>📊 Tus ingresos del día, semana y mes</div>
-        <div>📗 Excel con tus cuentas, listo</div>
+        <div>Escribe 2 letras y aparece tu alumna</div>
+        <div>Cobra en 2 toques, se guarda solo</div>
+        <div>Tus ingresos del día, semana y mes</div>
+        <div>Excel con tus cuentas, listo</div>
       </div>
-      <button class="btn big light" id="demo">✨ Ver con datos de ejemplo</button>
+      <button class="btn big light" id="demo">Ver con datos de ejemplo</button>
       <button class="btn big clear" id="empty">Empezar desde cero</button>
     </div>`;
-    $('#demo').onclick = () => { Store.replace(Seed.build()); persist(); go('hoy'); toast('✨ Datos de ejemplo cargados'); };
+    $('#demo').onclick = () => { Store.replace(Seed.build()); persist(); go('hoy'); toast('Datos de ejemplo cargados'); };
     $('#empty').onclick = () => { Store.setMeta('welcomed', true); persist(); go('hoy'); };
   }
 
@@ -150,9 +156,9 @@
     function drawBanners() {
       let h = '';
       if (!isStandalone() && isIOS && localStorage.getItem('ritmo.hide.ios') !== '1') {
-        h += `<div class="banner"><span class="e">📲</span><div><b>Instálala en tu iPhone</b>Compartir ⬆️ → “Agregar a inicio”</div><button class="x" data-hide="ios">✕</button></div>`;
+        h += `<div class="banner"><span class="e">${ICON.phone}</span><div><b>Instálala en tu iPhone</b>Compartir → “Agregar a inicio”</div><button class="x" data-hide="ios" aria-label="Cerrar">${ICON.x}</button></div>`;
       } else if (!isStandalone() && installEvent) {
-        h += `<div class="banner"><span class="e">📲</span><div><b>Instala la app</b>Ábrela como app, sin internet</div><button class="btn primary" id="inst">Instalar</button></div>`;
+        h += `<div class="banner"><span class="e">${ICON.phone}</span><div><b>Instala la app</b>Ábrela como app, sin internet</div><button class="btn primary" id="inst">Instalar</button></div>`;
       }
       $('#banners').innerHTML = h;
       const x = $('[data-hide]'); if (x) x.onclick = () => { localStorage.setItem('ritmo.hide.ios', '1'); drawBanners(); };
@@ -168,10 +174,10 @@
       $('#hero').innerHTML = `<div class="lbl">Cobrado hoy</div>
         <div class="big num">${money(total)}</div>
         <div class="chips">
-          <span class="chip">👯 ${U.plural(ps.length, 'alumna', 'alumnas')}</span>
-          <span class="chip">💵 ${money(cash)}</span>
-          <span class="chip">🏦 ${money(total - cash)}</span>
-          ${owed ? `<span class="chip">⏳ Te deben ${money(owed)}</span>` : ''}
+          <span class="chip">${U.plural(ps.length, 'alumna', 'alumnas')}</span>
+          <span class="chip">${ICON.cash}${money(cash)}</span>
+          <span class="chip">${ICON.bank}${money(total - cash)}</span>
+          ${owed ? `<span class="chip">Te deben ${money(owed)}</span>` : ''}
         </div>`;
       $('#cnt').textContent = ps.length ? U.plural(ps.length, 'cobro', 'cobros') : '';
     }
@@ -181,9 +187,9 @@
       $('#list').innerHTML = ps.length ? `<div class="card"><ul class="rows">${ps.map((p) => {
         const s = Store.student(p.sid) || { name: '—' };
         return `<li><button class="row ${p.id === highlight ? 'pop' : ''}" data-pid="${p.id}">${avatar(s.name)}
-          <span class="who"><b>${esc(s.name)}</b><small>${p.time} · ${METHOD[p.method].icon} ${METHOD[p.method].label}</small></span>
+          <span class="who"><b>${esc(s.name)}</b><small>${p.time} · ${mIcon(p.method)}${METHOD[p.method].label}</small></span>
           <span class="amt num ${p.paid ? '' : 'err'}">${money(p.amount)}${p.paid ? '' : '<small>te debe</small>'}</span></button></li>`;
-      }).join('')}</ul></div>` : `<div class="card empty"><div class="art">💃</div><b>Aún no hay cobros hoy</b>Busca a tu primera alumna arriba.</div>`;
+      }).join('')}</ul></div>` : `<div class="card empty"><div class="art">${ICON.wave}</div><b>Aún no hay cobros hoy</b>Busca a tu primera alumna arriba.</div>`;
     }
 
     function highlightMatch(name) {
@@ -203,9 +209,9 @@
       const exact = Store.exactName(q);
       const todays = new Set(Store.paymentsOn(today).map((p) => p.sid));
       let h = res.map(({ s, st, archived }) => {
-        const sub = todays.has(s.id) ? '✅ Ya pagó hoy'
-          : archived ? `💤 Sin venir ${U.ago(st.last)}`
-          : st.debt ? `⏳ Debe ${money(st.debt)}`
+        const sub = todays.has(s.id) ? 'Ya pagó hoy'
+          : archived ? `Archivada · sin venir ${U.ago(st.last)}`
+          : st.debt ? `Debe ${money(st.debt)}`
           : st.visits ? `Vino ${U.ago(st.last)} · ${U.plural(st.visits, 'clase', 'clases')}` : 'Nueva';
         return `<button data-sid="${s.id}">${avatar(s.name)}<span class="who"><b>${highlightMatch(s.name)}</b><small>${sub}</small></span><span class="amt num">${money(st.lastPrice || S().settings.price)}</span></button>`;
       }).join('');
@@ -230,7 +236,7 @@
         q = ''; input.value = '';
         drawSugg(); drawHero(); drawList();
         const s = Store.student(p.sid);
-        toast(p.paid ? `✓ ${money(p.amount)} · ${s.name}` : `⏳ ${s.name} te debe ${money(p.amount)}`);
+        toast(p.paid ? `Cobrado ${money(p.amount)} · ${s.name}` : `${s.name} te debe ${money(p.amount)}`);
       }
     };
     $('#list').onclick = async (e) => {
@@ -255,14 +261,14 @@
     const quick = [...new Set([S().settings.price - 10, S().settings.price, S().settings.price + 10, base])].filter((v) => v > 0).sort((a, b) => a - b);
 
     return modal({
-      html: `<div class="charge-head">${avatar(name, 'big')}<div><b>${esc(name)}</b><small>${s ? (st.visits ? `${U.plural(st.visits, 'clase', 'clases')} · vino ${U.ago(st.last)}` : 'Primera clase') : '✨ Alumna nueva'}</small></div></div>
+      html: `<div class="charge-head">${avatar(name, 'big')}<div><b>${esc(name)}</b><small>${s ? (st.visits ? `${U.plural(st.visits, 'clase', 'clases')} · vino ${U.ago(st.last)}` : 'Primera clase') : 'Alumna nueva'}</small></div></div>
         ${already.length ? `<div class="notice">Ya pagó hoy a las ${already[0].time}. ¿Cobrar otra clase?</div>` : ''}
-        ${st && st.debt ? `<div class="notice">⏳ Tiene ${money(st.debt)} pendiente. Se lo puedes cobrar en “Alumnas”.</div>` : ''}
+        ${st && st.debt ? `<div class="notice">Tiene ${money(st.debt)} pendiente. Se lo puedes cobrar en “Alumnas”.</div>` : ''}
         <div class="amount"><button class="icon-btn" id="minus" aria-label="Menos">−</button><output class="num" id="amt">${money(amount)}</output><button class="icon-btn" id="plus" aria-label="Más">+</button></div>
         <div class="quick" id="quick">${quick.map((v) => `<button data-v="${v}">${money(v)}</button>`).join('')}</div>
         <div class="method" id="method">
-          <button data-m="efectivo"><span>💵</span>Efectivo</button>
-          <button data-m="transferencia"><span>🏦</span>Transferencia</button>
+          <button data-m="efectivo"><span>${ICON.cash}</span>Efectivo</button>
+          <button data-m="transferencia"><span>${ICON.bank}</span>Transferencia</button>
         </div>
         <label class="owe"><div><b>Me lo paga después</b><small>Queda como “te debe”</small></div><input type="checkbox" class="switch" id="owe"></label>`,
       buttons: [
@@ -297,17 +303,17 @@
     const s = Store.student(p.sid) || { name: '—' };
     const other = p.method === 'efectivo' ? 'transferencia' : 'efectivo';
     const buttons = [];
-    if (!p.paid) buttons.push({ label: '✅ Ya me pagó', cls: 'primary', value: 'paid' });
-    buttons.push({ label: `Cambiar a ${METHOD[other].icon} ${METHOD[other].label}`, value: 'method' });
-    buttons.push({ label: '🗑️ Eliminar cobro', cls: 'danger', value: 'del' });
+    if (!p.paid) buttons.push({ label: 'Ya me pagó', cls: 'primary', value: 'paid' });
+    buttons.push({ label: `Cambiar a ${METHOD[other].label}`, value: 'method' });
+    buttons.push({ label: 'Eliminar cobro', cls: 'danger', value: 'del' });
     buttons.push({ label: 'Cerrar', cls: 'ghost', value: null });
     const act = await modal({
       html: `<div class="charge-head">${avatar(s.name, 'big')}<div><b>${esc(s.name)}</b><small>${U.longDate(p.date)} · ${p.time}</small></div></div>
         <div class="amount"><output class="num">${money(p.amount)}</output></div>
-        <p style="text-align:center">${METHOD[p.method].icon} ${METHOD[p.method].label} · ${p.paid ? '<b style="color:var(--ok)">Pagado</b>' : '<b style="color:var(--err)">Te debe</b>'}</p>`,
+        <p style="text-align:center">${mIcon(p.method)}${METHOD[p.method].label} · ${p.paid ? '<b style="color:var(--ok)">Pagado</b>' : '<b style="color:var(--err)">Te debe</b>'}</p>`,
       buttons
     });
-    if (act === 'paid') { Store.markPaid(pid); toast('✅ Pago registrado'); return true; }
+    if (act === 'paid') { Store.markPaid(pid); toast('Pago registrado'); return true; }
     if (act === 'method') { Store.updatePayment(pid, { method: other }); return true; }
     if (act === 'del') {
       if (await confirmBox('¿Eliminar cobro?', `<p>${esc(s.name)} · ${money(p.amount)}</p>`, 'Eliminar', true)) { Store.deletePayment(pid); toast('Cobro eliminado'); return true; }
@@ -340,11 +346,11 @@
       let list = groups[studentFilter].filter((x) => !nq || U.norm(x.s.name).includes(nq));
       list.sort((a, b) => (studentFilter === 'deben' ? b.st.debt - a.st.debt : b.st.last.localeCompare(a.st.last) || a.s.name.localeCompare(b.s.name)));
       const info = studentFilter === 'archivadas'
-        ? `<p class="small" style="margin:0 4px 10px;color:var(--muted)">💤 Llevan más de ${S().settings.archiveDays} días sin venir. No se borran: si regresan, aparecen solas al buscarlas.</p>` : '';
+        ? `<p class="small" style="margin:0 4px 10px;color:var(--muted)">Llevan más de ${S().settings.archiveDays} días sin venir. No se borran: si regresan, aparecen solas al buscarlas.</p>` : '';
       $('#list').innerHTML = info + (list.length ? `<div class="card"><ul class="rows">${list.map(({ s, st }) => `<li><button class="row" data-sid="${s.id}">${avatar(s.name)}
           <span class="who"><b>${esc(s.name)}</b><small>${U.plural(st.visits, 'clase', 'clases')} · ${st.visits ? 'vino ' + U.ago(st.last) : 'sin clases'}</small></span>
           <span class="amt num ${st.debt ? 'err' : ''}">${st.debt ? money(st.debt) + '<small>te debe</small>' : money(st.paid) + '<small>pagado</small>'}</span></button></li>`).join('')}</ul></div>`
-        : `<div class="card empty"><div class="art">${studentFilter === 'deben' ? '🎉' : '👯'}</div><b>${studentFilter === 'deben' ? '¡Nadie te debe!' : 'No hay alumnas aquí'}</b>${studentFilter === 'activas' ? 'Agrégalas desde “Hoy” al cobrarles.' : ''}</div>`);
+        : `<div class="card empty"><div class="art">${ICON.wave}</div><b>${studentFilter === 'deben' ? '¡Nadie te debe!' : 'No hay alumnas aquí'}</b>${studentFilter === 'activas' ? 'Agrégalas desde “Hoy” al cobrarles.' : ''}</div>`);
     }
     $('#q').addEventListener('input', (e) => { q = e.target.value; draw(); });
     $('#seg').onclick = (e) => { const b = e.target.closest('[data-f]'); if (b) { studentFilter = b.dataset.f; draw(); } };
@@ -357,19 +363,19 @@
     const st = Store.stats(sid);
     const ps = S().payments.filter((p) => p.sid === sid).sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
     const buttons = [];
-    if (st.debt) buttons.push({ label: `✅ Ya me pagó ${money(st.debt)}`, cls: 'primary', value: 'paydebt' });
-    buttons.push({ label: '💸 Cobrar una clase', cls: st.debt ? '' : 'primary', value: 'charge' });
-    buttons.push({ label: '✏️ Corregir nombre', value: 'rename' });
-    buttons.push({ label: '🗑️ Eliminar alumna', cls: 'danger', value: 'del' });
+    if (st.debt) buttons.push({ label: `Ya me pagó ${money(st.debt)}`, cls: 'primary', value: 'paydebt' });
+    buttons.push({ label: 'Cobrar una clase', cls: st.debt ? '' : 'primary', value: 'charge' });
+    buttons.push({ label: 'Corregir nombre', value: 'rename' });
+    buttons.push({ label: 'Eliminar alumna', cls: 'danger', value: 'del' });
     buttons.push({ label: 'Cerrar', cls: 'ghost', value: null });
     const act = await modal({
       html: `<div class="charge-head">${avatar(s.name, 'big')}<div><b>${esc(s.name)}</b><small>${st.visits ? `Última vez: ${U.longDate(st.last)}` : 'Sin clases todavía'}</small></div></div>
         <div class="stats"><div><b class="num">${st.visits}</b><small>clases</small></div><div><b class="num">${money(st.paid)}</b><small>pagado</small></div><div><b class="num" style="color:${st.debt ? 'var(--err)' : 'inherit'}">${money(st.debt)}</b><small>debe</small></div></div>
-        ${ps.length ? `<ul class="hist">${ps.slice(0, 30).map((p) => `<li><span>${U.weekdayShort(p.date)} ${U.shortDate(p.date)} · ${METHOD[p.method].icon}</span><b style="color:${p.paid ? 'inherit' : 'var(--err)'}">${money(p.amount)}${p.paid ? '' : ' (debe)'}</b></li>`).join('')}</ul>` : ''}`,
+        ${ps.length ? `<ul class="hist">${ps.slice(0, 30).map((p) => `<li><span>${U.weekdayShort(p.date)} ${U.shortDate(p.date)} · ${mIcon(p.method)}</span><b style="color:${p.paid ? 'inherit' : 'var(--err)'}">${money(p.amount)}${p.paid ? '' : ' (debe)'}</b></li>`).join('')}</ul>` : ''}`,
       buttons
     });
-    if (act === 'paydebt') { S().payments.filter((p) => p.sid === sid && !p.paid).forEach((p) => Store.markPaid(p.id)); toast('✅ Deuda pagada'); return true; }
-    if (act === 'charge') { const p = await chargeSheet(sid); if (p) toast(`✓ ${money(p.amount)} · ${s.name}`); return true; }
+    if (act === 'paydebt') { S().payments.filter((p) => p.sid === sid && !p.paid).forEach((p) => Store.markPaid(p.id)); toast('Deuda pagada'); return true; }
+    if (act === 'charge') { const p = await chargeSheet(sid); if (p) toast(`Cobrado ${money(p.amount)} · ${s.name}`); return true; }
     if (act === 'rename') {
       const name = await modal({ title: 'Corregir nombre', html: `<label class="field"><input type="text" value="${esc(s.name)}" autocomplete="off"></label>`,
         buttons: [{ label: 'Guardar', cls: 'primary', value: (w) => U.cleanName($('input', w).value) || false }, { label: 'Cancelar', cls: 'ghost', value: null }],
@@ -413,7 +419,7 @@
         <div class="panel"><h3>Cómo te pagan</h3><div id="split"></div></div>
         ${rKind === 'dia' ? `<div class="panel"><h3>Cobros del día</h3><div id="daylist"></div></div>` : `<div class="panel"><h3>Las que más vinieron</h3><ul class="rank" id="rank"></ul></div>`}
         <div class="panel"><h3 style="display:flex;justify-content:space-between;align-items:center">Gastos <button class="btn ghost" id="addexp" style="min-height:34px;padding:0 6px">＋ Agregar</button></h3><div id="exp"></div></div>
-        <button class="btn primary block big" id="excel" style="margin-top:16px">📗 Exportar Excel de cuentas</button>
+        <button class="btn primary block big" id="excel" style="margin-top:16px">Exportar Excel de cuentas</button>
       </div>`;
 
     $('#kind').onclick = (e) => { const b = e.target.closest('[data-k]'); if (b) { rKind = b.dataset.k; rAnchor = today; render(); } };
@@ -431,12 +437,12 @@
       })));
     }
     Charts.split($('#split'), [
-      { label: '💵 Efectivo', value: cur.cash, color: 'var(--cash)' },
-      { label: '🏦 Transferencia', value: cur.transfer, color: 'var(--transfer)' }
+      { label: 'Efectivo', value: cur.cash, color: 'var(--cash)' },
+      { label: 'Transferencia', value: cur.transfer, color: 'var(--transfer)' }
     ]);
     if (rKind === 'dia') {
       const ps = Store.paymentsOn(per.start);
-      $('#daylist').innerHTML = ps.length ? `<ul class="rows">${ps.map((p) => { const s = Store.student(p.sid) || { name: '—' }; return `<li><div class="row" style="cursor:default">${avatar(s.name)}<span class="who"><b>${esc(s.name)}</b><small>${p.time} · ${METHOD[p.method].icon}</small></span><span class="amt num ${p.paid ? '' : 'err'}">${money(p.amount)}</span></div></li>`; }).join('')}</ul>` : '<p class="small" style="color:var(--muted)">No hubo clase este día.</p>';
+      $('#daylist').innerHTML = ps.length ? `<ul class="rows">${ps.map((p) => { const s = Store.student(p.sid) || { name: '—' }; return `<li><div class="row" style="cursor:default">${avatar(s.name)}<span class="who"><b>${esc(s.name)}</b><small>${p.time} · ${mIcon(p.method)}</small></span><span class="amt num ${p.paid ? '' : 'err'}">${money(p.amount)}</span></div></li>`; }).join('')}</ul>` : '<p class="small" style="color:var(--muted)">No hubo clase este día.</p>';
     } else {
       const top = Reports.top(per.start, per.end, 5);
       const mx = top.length ? top[0].visits : 1;
@@ -474,7 +480,7 @@
     await new Promise((r) => setTimeout(r, 30));
     try {
       const blob = await Excel.build();
-      deliver(blob, `Ritmo_cuentas_${U.key()}.xlsx`, '📗 Excel listo');
+      deliver(blob, `Ritmo_cuentas_${U.key()}.xlsx`, 'Excel listo');
     } catch (e) {
       console.error(e);
       modal({ title: 'No se pudo crear el Excel', html: `<p>${esc(e.message)}</p>`, buttons: [{ label: 'Ok', cls: 'primary', value: null }] });
@@ -486,7 +492,7 @@
     const st = S().settings;
     app.innerHTML = `<header class="top"><button class="icon-btn" data-go="hoy" aria-label="Atrás">${ICON.left}</button><h1 style="font-size:22px">Ajustes</h1></header>
       <div class="wrap">
-        ${S().meta.demo ? `<div class="banner"><span class="e">✨</span><div><b>Estás viendo datos de ejemplo</b>Cuando quieras usarla de verdad, bórralos abajo.</div></div>` : ''}
+        ${S().meta.demo ? `<div class="banner"><span class="e">${ICON.spark}</span><div><b>Estás viendo datos de ejemplo</b>Cuando quieras usarla de verdad, bórralos abajo.</div></div>` : ''}
         <div class="card">
           <div class="set"><h3>Precio por clase</h3><p>Se pone solo al cobrar (lo puedes cambiar en cada cobro).</p>
             <div class="stepper"><button class="icon-btn" id="pm">−</button><output class="num" id="price">${money(st.price)}</output><button class="icon-btn" id="pp">+</button></div></div>
@@ -494,14 +500,14 @@
             <div class="stepper"><button class="icon-btn" id="am">−</button><output class="num" id="arch">${st.archiveDays} días</output><button class="icon-btn" id="ap">+</button></div></div>
         </div>
         <div class="section"><h2>Tus cuentas</h2></div>
-        <div class="card"><div class="set"><h3>Excel de cuentas</h3><p>Resumen por mes, semana y día, gastos y quién te debe.</p><button class="btn primary block" id="excel">📗 Exportar Excel</button></div></div>
+        <div class="card"><div class="set"><h3>Excel de cuentas</h3><p>Resumen por mes, semana y día, gastos y quién te debe.</p><button class="btn primary block" id="excel">Exportar Excel</button></div></div>
         <div class="section"><h2>Datos</h2></div>
         <div class="card">
-          <div class="set"><h3>Datos de ejemplo</h3><p>Carga 2 meses de clases inventadas para ver cómo se ve.</p><button class="btn block" id="demo">✨ Cargar ejemplo</button></div>
-          <div class="set"><h3>Borrar todo</h3><p>Deja la app vacía para empezar a usarla de verdad.</p><button class="btn danger block" id="wipe">🗑️ Borrar todos los datos</button></div>
+          <div class="set"><h3>Datos de ejemplo</h3><p>Carga 2 meses de clases inventadas para ver cómo se ve.</p><button class="btn block" id="demo">Cargar ejemplo</button></div>
+          <div class="set"><h3>Borrar todo</h3><p>Deja la app vacía para empezar a usarla de verdad.</p><button class="btn danger block" id="wipe">Borrar todos los datos</button></div>
         </div>
         ${isStandalone() ? '' : `<div class="section"><h2>Instalar</h2></div><div class="card"><div class="set">${isIOS
-          ? '<ol class="how"><li>Ábrela en Safari</li><li>Toca Compartir ⬆️</li><li>Elige “Agregar a inicio”</li></ol>'
+          ? '<ol class="how"><li>Ábrela en Safari</li><li>Toca Compartir</li><li>Elige “Agregar a inicio”</li></ol>'
           : '<ol class="how"><li>Ábrela en Chrome</li><li>Toca ⋮</li><li>Elige “Instalar app”</li></ol>'}</div></div>`}
         <p class="small" style="text-align:center;color:var(--muted);margin:22px 0">Ritmo · versión ${esc(self.APP_VERSION)}<br>Tus datos se quedan en este celular.</p>
       </div>`;
@@ -514,7 +520,7 @@
     $('#excel').onclick = exportExcel;
     $('#demo').onclick = async () => {
       if (S().payments.length && !S().meta.demo && !(await confirmBox('¿Cargar ejemplo?', '<p>Se reemplazarán tus datos actuales por los de ejemplo.</p>', 'Cargar ejemplo', true))) return;
-      Store.replace(Seed.build()); toast('✨ Datos de ejemplo cargados'); go('hoy');
+      Store.replace(Seed.build()); toast('Datos de ejemplo cargados'); go('hoy');
     };
     $('#wipe').onclick = async () => {
       if (await confirmBox('¿Borrar todo?', '<p>Se borrarán alumnas, cobros y gastos de este celular. No se puede deshacer.</p>', 'Borrar todo', true)) { Store.wipe(); toast('Listo, app vacía'); go('hoy'); }

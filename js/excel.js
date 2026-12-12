@@ -104,7 +104,7 @@ const Excel = (() => {
     // ---------- 1. Resumen ----------
     const ws = wb.addWorksheet('Resumen', { properties: { tabColor: { argb: C.fuchsia } } });
     widths(ws, [22, 12, 13, 15, 15, 15, 15, 11]);
-    title(ws, '💃 Ritmo · Reporte de ingresos', sub, 8);
+    title(ws, 'Ritmo · Reporte de ingresos', sub, 8);
 
     const cur = Reports.summary(U.monthStart(today), U.monthEnd(today), st);
     const kpis = [
@@ -150,8 +150,8 @@ const Excel = (() => {
     ws.getCell(r0, 1).value = 'Cómo te pagan';
     ws.getCell(r0, 1).font = { size: 13, bold: true, color: { argb: C.plum } };
     table(ws, r0 + 1, [{ h: 'Forma de pago' }, { h: 'Monto', num: 1, fmt: MONEY, bold: 1 }, { h: '% del total', num: 1, fmt: '0%' }], [
-      ['💵 Efectivo', all.cash, all.income ? all.cash / all.income : 0],
-      ['🏦 Transferencia', all.transfer, all.income ? all.transfer / all.income : 0]
+      ['Efectivo', all.cash, all.income ? all.cash / all.income : 0],
+      ['Transferencia', all.transfer, all.income ? all.transfer / all.income : 0]
     ], { totals: { 0: 'label', 1: 'sum', 2: 'sum' }, bars: [1] });
     setup(ws, 0);
     ws.views = [{ showGridLines: false }];
@@ -219,7 +219,7 @@ const Excel = (() => {
     const owed = st.payments.filter((p) => !p.paid).sort((a, b) => a.date.localeCompare(b.date))
       .map((p) => [(Store.student(p.sid) || { name: '—' }).name, xDate(p.date), p.amount, U.diffDays(p.date, today)]);
     table(wc, 4, [{ h: 'Alumna' }, { h: 'Clase del', fmt: DATE }, { h: 'Monto', num: 1, fmt: MONEY, bold: 1, color: () => C.red }, { h: 'Días sin pagar', num: 1 }],
-      owed.length ? owed : [['¡Nadie te debe! 🎉', null, null, null]], { totals: owed.length ? { 0: 'label', 2: 'sum' } : {} });
+      owed.length ? owed : [['Nadie te debe', null, null, null]], { totals: owed.length ? { 0: 'label', 2: 'sum' } : {} });
     setup(wc, 4);
 
     const buf = await wb.xlsx.writeBuffer();
