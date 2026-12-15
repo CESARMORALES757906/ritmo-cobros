@@ -1,0 +1,1081 @@
+// Pantallas de Ritmo.
+(() => {
+  const $ = (s, el = document) => el.querySelector(s);
+  const $$ = (s, el = document) => [...el.querySelectorAll(s)];
+  const { esc, money } = U;
+  const app = $('#app');
+  const S = () => Store.state;
+  const isIOS = /iphone|ipad|ipod/i.test(navigator.userAgent) || (navigator.platform === 'MacIntel' && navigator.maxTouchPoints > 1);
+  const isStandalone = () => window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true;
+  const svg = (p, w = 2) => `<svg viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${p}</svg>`;
+
+  const ICON = {
+    today: svg('<path d="M12 2v3M12 19v3M4.9 4.9l2.1 2.1M17 17l2.1 2.1M2 12h3M19 12h3M4.9 19.1 7 17M17 7l2.1-2.1"/><circle cx="12" cy="12" r="4"/>'),
+    people: svg('<circle cx="9" cy="8" r="3.5"/><path d="M2.5 20c.8-3.6 3.4-5.5 6.5-5.5s5.7 1.9 6.5 5.5"/><circle cx="17" cy="9" r="2.5"/><path d="M16.5 14.6c2.4.2 4.2 1.8 5 4.4"/>'),
+    box: svg('<path d="M21 8 12 3 3 8v8l9 5 9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>'),
+    teacher: svg('<rect x="3" y="4" width="18" height="17" rx="2"/><path d="M3 9h18M8 2v4M16 2v4M7.5 13h3M7.5 17h3M13.5 13h3"/>'),
+    chart: svg('<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'),
+    gear: svg('<circle cx="12" cy="12" r="3"/><path d="M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z"/>'),
+    search: svg('<circle cx="11" cy="11" r="7"/><path d="m20 20-3.5-3.5"/>', 2.2),
+    left: svg('<path d="M15 5l-7 7 7 7"/>', 2.4),
+    right: svg('<path d="M9 5l7 7-7 7"/>', 2.4),
+    x: svg('<path d="M6 6l12 12M18 6 6 18"/>', 2.4),
+    plus: svg('<path d="M12 5v14M5 12h14"/>', 2.4),
+    cash: svg('<rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v5M18 9.5v5"/>'),
+    bank: svg('<path d="M3 9.5 12 4l9 5.5M4.5 10v8M9.5 10v8M14.5 10v8M19.5 10v8M3 20h18"/>'),
+    phone: svg('<rect x="6" y="2.5" width="12" height="19" rx="2.5"/><path d="M11 18.5h2"/>'),
+    spark: svg('<path d="M12 3v4M12 17v4M3 12h4M17 12h4M6.3 6.3l2.4 2.4M15.3 15.3l2.4 2.4M6.3 17.7l2.4-2.4M15.3 8.7l2.4-2.4"/>'),
+    offline: svg('<path d="M2 2l20 20M8.5 16.5a5 5 0 0 1 7 0M5 12.9a10 10 0 0 1 5.2-2.8M19 12.9a10 10 0 0 0-2.3-1.6M2 8.8a15 15 0 0 1 4.2-2.6M22 8.8A15 15 0 0 0 10.7 5M12 20h.01"/>'),
+    cloud: svg('<path d="M17.5 19a4.5 4.5 0 1 0-1.4-8.8A6 6 0 0 0 4.5 12.5 3.5 3.5 0 0 0 6 19z"/>'),
+    lock: svg('<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'),
+    clock: svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
+    wave: '<svg viewBox="0 0 48 48" fill="#fff"><rect x="6" y="18" width="5" height="12" rx="2.5"/><rect x="14" y="10" width="5" height="28" rx="2.5"/><rect x="22" y="4" width="5" height="40" rx="2.5"/><rect x="30" y="12" width="5" height="24" rx="2.5"/><rect x="38" y="19" width="5" height="10" rx="2.5"/></svg>'
+  };
+  const METHOD = { efectivo: 'Efectivo', transferencia: 'Transferencia' };
+  const DAYS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
+  const WEEK = [1, 2, 3, 4, 5, 6, 0];
+  const mIcon = (m) => `<span class="mi">${m === 'efectivo' ? ICON.cash : ICON.bank}</span>`;
+  const avatar = (name, cls = '') => `<span class="av ${cls}" style="background:${U.avatarColor(name)}">${esc(U.initials(name))}</span>`;
+  const hm12 = (t) => { if (!t) return ''; const [h, m] = t.split(':').map(Number); return `${((h + 11) % 12) + 1}:${U.pad(m)} ${h < 12 ? 'am' : 'pm'}`; };
+  const slotLabel = (sl) => (sl ? `${hm12(sl.start)} · ${(Store.inst(sl.iid) || { name: 'Sin instructor' }).name}` : 'Sin clase asignada');
+  const attClass = (a) => { const sl = a.slot && Store.slot(a.slot); const i = a.iid && Store.inst(a.iid); return `${sl ? hm12(sl.start) : hm12(a.time)}${i ? ' · ' + i.name : ''}`; };
+  const clases = (n) => U.plural(n, 'clase', 'clases');
+  const P = () => S().settings;
+  const ini2 = (name) => { const w = String(name).trim(); return (w.charAt(0).toUpperCase() + (w.charAt(1) || '').toLowerCase()); };
+
+  // ================= Utilidades de interfaz =================
+  let toastTimer = 0;
+  function toast(msg) {
+    const t = $('#toast');
+    t.textContent = msg;
+    t.classList.add('show');
+    clearTimeout(toastTimer);
+    toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
+  }
+
+  function modal({ title, html = '', buttons = [], onOpen, cls = '' }) {
+    return new Promise((resolve) => {
+      const wrap = document.createElement('div');
+      wrap.className = 'modal-wrap';
+      wrap.innerHTML = `<div class="modal ${cls}" role="dialog" aria-modal="true"><div class="grab"></div>
+        ${title ? `<h3>${esc(title)}</h3>` : ''}<div class="m-body">${html}</div>
+        ${buttons.length ? `<div class="m-actions">${buttons.map((b, i) => `<button class="btn block ${b.cls || ''}" data-i="${i}" ${b.hidden ? 'hidden' : ''}>${b.label}</button>`).join('')}</div>` : ''}</div>`;
+      const close = (v) => { wrap.remove(); document.removeEventListener('keydown', onKey); resolve(v); setTimeout(flushDirty, 0); };
+      const onKey = (e) => { if (e.key === 'Escape') close(null); };
+      wrap.addEventListener('click', async (e) => {
+        if (e.target === wrap) return close(null);
+        const btn = e.target.closest('button[data-i]');
+        if (!btn || !wrap.contains(btn) || btn.closest('.modal-wrap') !== wrap) return;
+        const b = buttons[+btn.dataset.i];
+        let v = b.value;
+        if (typeof b.value === 'function') { v = await b.value(wrap); if (v === false) return; }
+        close(v);
+      });
+      document.addEventListener('keydown', onKey);
+      if (document.activeElement && document.activeElement.blur) document.activeElement.blur();
+      document.body.appendChild(wrap);
+      if (onOpen) onOpen(wrap, close);
+    });
+  }
+  const confirmBox = (title, html, ok, danger) => modal({ title, html, buttons: [{ label: ok, cls: danger ? 'danger' : 'primary', value: true }, { label: 'Cancelar', cls: 'ghost', value: false }] });
+  const info = (title, html) => modal({ title, html, buttons: [{ label: 'Entendido', cls: 'primary', value: null }] });
+
+  // Selector efectivo / transferencia
+  const methodPicker = (m) => `<div class="method" data-method>
+      <button type="button" data-m="efectivo" class="${m === 'efectivo' ? 'on' : ''}"><span>${ICON.cash}</span>Efectivo</button>
+      <button type="button" data-m="transferencia" class="${m === 'transferencia' ? 'on' : ''}"><span>${ICON.bank}</span>Transferencia</button></div>`;
+  function bindMethod(w, get, set) {
+    const box = $('[data-method]', w);
+    if (!box) return;
+    box.onclick = (e) => { const b = e.target.closest('[data-m]'); if (!b) return; set(b.dataset.m); $$('[data-m]', box).forEach((x) => x.classList.toggle('on', x.dataset.m === get())); };
+  }
+  const lastMethod = (sid) => { const st = Store.stats(sid); const all = [...st.buys, ...st.pays].sort((a, b) => b.n - a.n); return all.length ? all[0].method : 'efectivo'; };
+  const stepper = (id, v, unit = '') => `<div class="stepper center"><button type="button" class="icon-btn" data-step="${id}" data-d="-1">−</button><output class="num" id="${id}">${v}${unit}</output><button type="button" class="icon-btn" data-step="${id}" data-d="1">+</button></div>`;
+
+  // Entregar el reporte. iPhone: comparte el Excel. Android: Chrome no deja compartir Excel → "Enviar PDF" + "Descargar Excel".
+  async function deliver(makeExcel, makePdf, baseName, title) {
+    let xlsx, pdf;
+    try {
+      toast('Preparando…');
+      await new Promise((r) => setTimeout(r, 30));
+      xlsx = new File([await makeExcel()], baseName + '.xlsx', { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    } catch (e) {
+      console.error(e);
+      return info('No se pudo crear el reporte', `<p>${esc(e.message)}</p>`);
+    }
+    const can = (f) => { try { return !!(navigator.canShare && navigator.canShare({ files: [f] })); } catch (e) { return false; } };
+    const download = (file) => {
+      const url = URL.createObjectURL(file);
+      const a = document.createElement('a');
+      a.href = url; a.download = file.name; document.body.appendChild(a); a.click(); a.remove();
+      setTimeout(() => URL.revokeObjectURL(url), 60000);
+    };
+    const share = async (file) => { try { await navigator.share({ files: [file], title: file.name }); } catch (e) { if (e.name !== 'AbortError') download(file); } };
+
+    if (can(xlsx)) {
+      const how = await modal({ title, html: `<p><b>${esc(xlsx.name)}</b></p><p>Mándalo por WhatsApp o correo, o guárdalo en Archivos.</p>`,
+        buttons: [{ label: 'Compartir / Guardar', cls: 'primary', value: 'share' }, { label: 'Descargar', value: 'dl' }, { label: 'Cerrar', cls: 'ghost', value: null }] });
+      if (how === 'share') await share(xlsx); else if (how === 'dl') download(xlsx);
+      return;
+    }
+    // Android y otros: se prepara el PDF antes de mostrar los botones (compartir debe ser inmediato al tocar)
+    try { pdf = new File([await makePdf()], baseName + '.pdf', { type: 'application/pdf' }); } catch (e) { console.error(e); pdf = null; }
+    const pdfOk = pdf && can(pdf);
+    const how = await modal({ title,
+      html: pdfOk ? '<p><b>Enviar PDF</b>: abre WhatsApp, correo, etc. con el reporte en PDF.</p><p><b>Descargar Excel</b>: guarda el Excel completo en tu celular.</p>'
+        : `<p><b>${esc(xlsx.name)}</b></p><p>Se guardará en tus descargas.</p>`,
+      buttons: [...(pdfOk ? [{ label: 'Enviar PDF', cls: 'primary', value: 'pdf' }] : []), { label: 'Descargar Excel', cls: pdfOk ? '' : 'primary', value: 'dl' }, { label: 'Cerrar', cls: 'ghost', value: null }] });
+    if (how === 'pdf') await share(pdf); else if (how === 'dl') download(xlsx);
+  }
+
+  // ================= Aviso de internet / sincronización =================
+  const net = document.createElement('div');
+  net.id = 'net';
+  document.body.insertBefore(net, app);
+  let syncShowTimer = 0;
+  function drawNet() {
+    const n = Store.pending.length;
+    const st = Sync.status;
+    clearTimeout(syncShowTimer);
+    if (!Store.me) { net.className = ''; net.innerHTML = ''; return; }
+    if (st === 'offline') {
+      net.className = 'show off';
+      net.innerHTML = `<span class="ni">${ICON.offline}</span><div><b>No hay internet</b>Los cambios se guardan en el celular. Cuando haya internet se guardarán en el servidor.${n ? ` <em>${U.plural(n, 'cambio pendiente', 'cambios pendientes')}</em>` : ''}</div>`;
+    } else if (st === 'auth') {
+      net.className = 'show auth';
+      net.innerHTML = `<span class="ni">${ICON.lock}</span><div><b>Vuelve a iniciar sesión</b>${n ? `Hay ${U.plural(n, 'cambio', 'cambios')} en el celular esperando subir.` : 'Tu sesión se cerró.'}</div><button class="btn" id="relog">Entrar</button>`;
+      $('#relog').onclick = () => viewLogin(true);
+    } else if (st === 'syncing' && n) {
+      // solo se muestra si tarda (para que no parpadee)
+      syncShowTimer = setTimeout(() => { net.className = 'show sync'; net.innerHTML = `<span class="ni">${ICON.cloud}</span><div>Guardando ${U.plural(n, 'cambio', 'cambios')} en el servidor…</div>`; }, 1200);
+    } else { net.className = ''; net.innerHTML = ''; }
+  }
+  let wasOffline = false;
+  Sync.on((st) => {
+    if (st === 'offline' || st === 'auth') wasOffline = true;
+    drawNet();
+  });
+  Sync.onSaved = () => { if (wasOffline) { wasOffline = false; toast('Listo: los cambios se guardaron en el servidor'); } };
+  Sync.onReset = (lost) => { toast(lost ? 'Los datos se reiniciaron desde otro celular' : 'Datos actualizados'); };
+
+  // Cuando cambian los datos (otro dueño, o confirmaciones) se redibuja, pero sin interrumpir a quien está escribiendo
+  let dirty = false;
+  const busy = () => !!document.querySelector('.modal-wrap') || (document.activeElement && /INPUT|SELECT|TEXTAREA/.test(document.activeElement.tagName) && document.activeElement.value);
+  function flushDirty() { if (dirty && !busy()) { dirty = false; render(); } }
+  Store.on(() => { drawNet(); if (!Store.me) return; if (busy()) dirty = true; else render(); });
+  document.addEventListener('focusout', () => setTimeout(flushDirty, 50));
+
+  // ================= Navegación =================
+  let tab = 'hoy';
+  const TABS = [['hoy', 'Hoy', ICON.today], ['alumnas', 'Alumnas', ICON.people], ['inventario', 'Inventario', ICON.box], ['instructores', 'Instructores', ICON.teacher], ['reportes', 'Reportes', ICON.chart]];
+  function go(t) { tab = t; history.replaceState(null, '', '#/' + t); render(); window.scrollTo(0, 0); }
+  window.addEventListener('hashchange', () => { tab = location.hash.replace(/^#\/?/, '') || 'hoy'; render(); });
+
+  function render() {
+    if (!Store.me) return viewLogin();
+    const welcome = !Store.totalOps && !Store.pending.length && localStorage.getItem('ritmo.welcomed') !== '1';
+    document.body.classList.toggle('welcome-on', welcome);
+    if (welcome) return viewWelcome();
+    if (tab === 'alumnas') viewStudents();
+    else if (tab === 'inventario') viewInventory();
+    else if (tab === 'instructores') viewInstructors();
+    else if (tab === 'reportes') viewReports();
+    else if (tab === 'ajustes') viewSettings();
+    else { tab = 'hoy'; viewToday(); }
+    renderTabbar();
+  }
+
+  function renderTabbar() {
+    let bar = $('.tabbar');
+    if (!bar) { bar = document.createElement('nav'); bar.className = 'tabbar'; document.body.appendChild(bar); }
+    bar.innerHTML = TABS.map(([k, l, i]) => `<button class="${tab === k ? 'on' : ''}" data-tab="${k}">${i}<span>${l}</span></button>`).join('');
+    bar.onclick = (e) => { const b = e.target.closest('[data-tab]'); if (b) go(b.dataset.tab); };
+  }
+  const removeTabbar = () => { const bar = $('.tabbar'); if (bar) bar.remove(); };
+
+  const header = (title, sub) => `<header class="top"><h1>${title}${sub ? `<span class="sub">${esc(sub)}</span>` : ''}</h1>
+    <button class="icon-btn" data-go="ajustes" aria-label="Ajustes">${ICON.gear}</button></header>`;
+  app.addEventListener('click', (e) => { const g = e.target.closest('[data-go]'); if (g) go(g.dataset.go); });
+
+  // ================= Iniciar sesión =================
+  function viewLogin(again) {
+    removeTabbar();
+    document.body.classList.add('welcome-on');
+    app.innerHTML = `<div class="welcome">
+      <div class="logo-big">${ICON.wave}</div>
+      <h1>Ritmo</h1>
+      <p>${again ? 'Entra de nuevo para seguir guardando en el servidor.' : 'Los cobros de tu estudio, desde cualquier lado.'}</p>
+      <form class="login" id="login" autocomplete="on">
+        <label><span>Usuario</span><input name="username" id="lu" autocomplete="username" autocapitalize="none" spellcheck="false" required value="${again && Store.me ? esc(Store.me.username) : ''}"></label>
+        <label><span>Contraseña</span><input name="password" id="lp" type="password" autocomplete="current-password" required></label>
+        <p class="err" id="lerr" hidden></p>
+        <button class="btn big light" id="lgo" type="submit">Entrar</button>
+        ${again ? '<button class="btn big clear" type="button" id="lback">Seguir sin internet</button>' : ''}
+      </form>
+    </div>`;
+    const err = (m) => { $('#lerr').textContent = m; $('#lerr').hidden = !m; };
+    $('#login').onsubmit = async (e) => {
+      e.preventDefault();
+      err('');
+      $('#lgo').disabled = true; $('#lgo').textContent = 'Entrando…';
+      try {
+        await Sync.login($('#lu').value.trim(), $('#lp').value);
+        startSyncOnce();
+        document.body.classList.remove('welcome-on');
+        go(tab === 'ajustes' ? 'hoy' : tab);
+      } catch (ex) {
+        err(ex.status === 401 ? 'Usuario o contraseña incorrectos.' : ex.status ? ex.message : 'No hay internet. Para entrar la primera vez necesitas conexión.');
+        $('#lgo').disabled = false; $('#lgo').textContent = 'Entrar';
+      }
+    };
+    const back = $('#lback'); if (back) back.onclick = () => { document.body.classList.remove('welcome-on'); render(); };
+    if (!again) setTimeout(() => $('#lu').focus(), 50);
+  }
+
+  // ================= Bienvenida (servidor vacío) =================
+  function viewWelcome() {
+    removeTabbar();
+    app.innerHTML = `<div class="welcome">
+      <div class="logo-big">${ICON.wave}</div>
+      <h1>Hola, ${esc(Store.me.name.split(' ')[0])}</h1>
+      <p>Tu estudio, sin libreta.</p>
+      <div class="feat">
+        <div>Asistencia con saldo de clases</div>
+        <div>Quién debe hoy y quién debe de antes</div>
+        <div>Horario y reporte de instructores</div>
+        <div>Inventario de bebidas y ropa</div>
+        <div>Excel y PDF de tus cuentas</div>
+      </div>
+      <button class="btn big light" id="demo">Ver con datos de ejemplo</button>
+      <button class="btn big clear" id="empty">Empezar desde cero</button>
+    </div>`;
+    $('#demo').onclick = () => loadDemo(false);
+    $('#empty').onclick = () => { localStorage.setItem('ritmo.welcomed', '1'); document.body.classList.remove('welcome-on'); go('hoy'); };
+  }
+
+  async function loadDemo(ask) {
+    if (ask && !(await confirmBox('¿Cargar datos de ejemplo?', '<p>Se <b>borrará todo</b> lo que hay en el servidor (para los dos dueños) y se pondrán datos inventados.</p>', 'Borrar y cargar ejemplo', true))) return;
+    try {
+      toast('Cargando ejemplo…');
+      await Sync.reset();
+      await Sync.now();
+      Store.enqueue(Seed.build(U.key(), Store.me.name));
+      await Sync.now();
+      localStorage.setItem('ritmo.welcomed', '1');
+      document.body.classList.remove('welcome-on');
+      go('hoy');
+      toast('Datos de ejemplo cargados');
+    } catch (e) {
+      info('No se pudo', `<p>${e.status ? esc(e.message) : 'Para esto se necesita internet.'}</p>`);
+    }
+  }
+
+  // ================= Hoy =================
+  let highlight = null;
+  let hoyQ = '';
+  function viewToday() {
+    const today = U.key();
+    const now = U.time();
+    const atts = Store.attsOn(today);
+    const sum = Reports.summary(today, today);
+    const debtors = Reports.debts(today).filter((d) => d.st.debtToday > 0).sort((a, b) => a.s.name.localeCompare(b.s.name));
+    const owedToday = debtors.reduce((t, d) => t + d.st.debtToday, 0);
+    const slots = Store.slotsOfDay(today);
+    const cur = Store.slotFor(today, now);
+    const curIsNow = cur && Store.mins(now) >= Store.mins(cur.start) - 45 && Store.mins(now) <= Store.mins(cur.end) + 30;
+
+    app.innerHTML = `${header('<span class="logo">Ritmo</span>', U.longDate(today))}
+      <div class="wrap">
+        <div id="banners"></div>
+        <div class="hero">
+          <div class="lbl">Cobrado hoy</div>
+          <div class="big num">${money(sum.income)}</div>
+          <div class="chips">
+            <span class="chip">${U.plural(atts.length, 'asistencia', 'asistencias')}</span>
+            <span class="chip">${ICON.cash}${money(sum.cash)}</span>
+            <span class="chip">${ICON.bank}${money(sum.transfer)}</span>
+            ${owedToday ? `<span class="chip">Por cobrar ${money(owedToday)}</span>` : ''}
+          </div>
+        </div>
+        <div class="classes">${slots.length ? slots.map((sl) => `<span class="cl ${cur && sl.id === cur.id && curIsNow ? 'now' : ''}">${cur && sl.id === cur.id && curIsNow ? '<i>Ahora</i>' : ''}${esc(slotLabel(sl))}</span>`).join('')
+          : `<span class="cl muted">Hoy no hay clases en el horario · <button class="link" data-go="instructores">configurar</button></span>`}</div>
+        <div class="search">
+          ${ICON.search}
+          <input id="q" type="search" placeholder="Buscar o agregar alumna…" autocomplete="off" autocapitalize="words" enterkeyhint="go" aria-label="Buscar alumna" value="${esc(hoyQ)}">
+          <button class="icon-btn clear" id="clr" ${hoyQ ? '' : 'hidden'} aria-label="Borrar búsqueda">${ICON.x}</button>
+        </div>
+        <div id="sugg"></div>
+        <div class="section"><h2>Cobrar al final de la clase</h2><span class="small">${debtors.length ? money(owedToday) : ''}</span></div>
+        ${debtors.length ? `<div class="card due"><ul class="rows">${debtors.map(({ s, st }) => `<li><button class="row" data-collect="${s.id}">${avatar(s.name)}
+            <span class="who"><b>${esc(s.name)}</b><small>${clases(st.owedToday.reduce((t, o) => t + o.units, 0))} · ${esc(attClass(st.owedToday[0].att))}${st.debtBefore ? ` · <span class="errt">debe ${money(st.debtBefore)} de antes</span>` : ''}</small></span>
+            <span class="amt num err">${money(st.debtToday)}<small>cobrar</small></span></button></li>`).join('')}</ul></div>`
+          : `<div class="card okcard"><b>Nadie debe la clase de hoy</b>${atts.length ? 'Todas pagaron o usaron su saldo.' : 'Cuando alguien venga sin saldo aparecerá aquí.'}</div>`}
+        <div class="section"><h2>Asistencia de hoy</h2><span class="small">${atts.length ? U.plural(atts.length, 'alumna', 'alumnas') : ''}</span></div>
+        <div id="list">${atts.length ? `<div class="card"><ul class="rows">${atts.map((a) => attRow(a, today)).join('')}</ul></div>`
+          : `<div class="card empty"><div class="art">${ICON.wave}</div><b>Aún no llega nadie</b>Busca a tu alumna arriba para anotar su asistencia.</div>`}</div>
+      </div>`;
+
+    const input = $('#q');
+    drawBanners();
+    drawSugg();
+
+    function drawSugg() {
+      $('#clr').hidden = !hoyQ;
+      if (!hoyQ.trim()) { $('#sugg').innerHTML = ''; return; }
+      const res = Store.search(hoyQ);
+      const exact = Store.exactName(hoyQ);
+      const came = new Set(atts.map((a) => a.sid));
+      let h = res.map(({ s, st, archived }) => {
+        const sub = [came.has(s.id) ? 'Ya vino hoy' : null, archived ? `Archivada · ${U.ago(st.last)}` : null,
+          st.credit > 0 ? `Saldo: ${clases(st.credit)}` : 'Sin saldo', st.debt ? `<span class="errt">debe ${money(st.debt)}</span>` : null].filter(Boolean).join(' · ');
+        return `<button data-sid="${s.id}">${avatar(s.name)}<span class="who"><b>${highlightMatch(s.name, hoyQ)}</b><small>${sub}</small></span>${st.credit > 0 ? `<span class="pill">${st.credit}</span>` : ''}</button>`;
+      }).join('');
+      if (!exact && U.cleanName(hoyQ).length >= 2) h += `<button class="new" data-new="1"><span class="av">${ICON.plus}</span><span class="who"><b>Agregar “${esc(U.cleanName(hoyQ))}”</b><small>Alumna nueva</small></span></button>`;
+      $('#sugg').innerHTML = h ? `<div class="sugg">${h}</div>` : '';
+    }
+    input.addEventListener('input', () => { hoyQ = input.value; drawSugg(); });
+    input.addEventListener('keydown', (e) => { if (e.key === 'Enter') { const b = $('#sugg button'); if (b) b.click(); } });
+    $('#clr').onclick = () => { hoyQ = ''; input.value = ''; drawSugg(); input.focus(); };
+    $('#sugg').onclick = async (e) => {
+      const b = e.target.closest('button');
+      if (!b) return;
+      const name = U.cleanName(hoyQ);
+      hoyQ = '';
+      const a = await attendSheet(b.dataset.new ? null : b.dataset.sid, b.dataset.new ? name : null);
+      if (!a) { hoyQ = name; return; }
+      highlight = a.id;
+      render();
+    };
+    app.querySelector('.wrap').addEventListener('click', async (e) => {
+      const c = e.target.closest('[data-collect]');
+      if (c) { await collectSheet(c.dataset.collect); return; }
+      const r = e.target.closest('[data-att]');
+      if (r) await attSheet(r.dataset.att);
+    });
+  }
+
+  // Estado de una asistencia: usó saldo · pagó · debe
+  function attState(a) {
+    const st = Store.stats(a.sid);
+    const o = st.owedList.find((x) => x.att.id === a.id);
+    if (o) return { cls: 'err', txt: money(o.amount), sub: 'debe' };
+    const paidBy = st.pays.find((p) => p.atts.includes(a.id)) || st.buys.find((b) => b.cover.includes(a.id));
+    if (paidBy) return { cls: 'ok', txt: 'Pagó', sub: paidBy.kind === 'semana' ? 'semana' : METHOD[paidBy.method].toLowerCase() };
+    return { cls: 'ok', txt: 'Saldo', sub: st.credit > 0 ? `le quedan ${st.credit}` : 'se acabó' };
+  }
+  function attRow(a) {
+    const s = Store.student(a.sid) || { name: '—' };
+    const x = attState(a);
+    return `<li><button class="row ${a.id === highlight ? 'pop' : ''}" data-att="${a.id}">${avatar(s.name)}
+      <span class="who"><b>${esc(s.name)}</b><small>${esc(attClass(a))}${a.units > 1 ? ` · <b class="tag">${a.units} clases</b>` : ''}</small></span>
+      <span class="amt num ${x.cls}">${x.txt}<small>${esc(x.sub)}</small></span></button></li>`;
+  }
+
+  function highlightMatch(name, q) {
+    const nq = U.norm(q), nn = U.norm(name);
+    let i = nn.startsWith(nq) ? 0 : nn.indexOf(' ' + nq);
+    if (i > 0) i += 1;
+    if (i < 0) i = nn.indexOf(nq);
+    if (i < 0 || !nq) return esc(name);
+    const L = q.trim().length;
+    return esc(name.slice(0, i)) + '<mark>' + esc(name.slice(i, i + L)) + '</mark>' + esc(name.slice(i + L));
+  }
+
+  function drawBanners() {
+    let h = '';
+    if (!isStandalone() && isIOS && localStorage.getItem('ritmo.hide.ios') !== '1') {
+      h += `<div class="banner"><span class="e">${ICON.phone}</span><div><b>Instálala en tu iPhone</b>Compartir → “Agregar a inicio”</div><button class="x" data-hide="ios" aria-label="Cerrar">${ICON.x}</button></div>`;
+    } else if (!isStandalone() && installEvent) {
+      h += `<div class="banner"><span class="e">${ICON.phone}</span><div><b>Instala la app</b>Ábrela como app desde tu pantalla</div><button class="btn primary" id="inst">Instalar</button></div>`;
+    }
+    const el = $('#banners'); if (!el) return;
+    el.innerHTML = h;
+    const x = $('[data-hide]'); if (x) x.onclick = () => { localStorage.setItem('ritmo.hide.ios', '1'); drawBanners(); };
+    const ib = $('#inst'); if (ib) ib.onclick = async () => { installEvent.prompt(); await installEvent.userChoice.catch(() => {}); installEvent = null; drawBanners(); };
+  }
+
+  // ---------- Registrar asistencia ----------
+  // pay: 'none' (usa saldo o paga al final) · 'clase' · 'semana'
+  function attendSheet(sid, newName, date = U.key()) {
+    const s = sid ? Store.student(sid) : null;
+    const name = s ? s.name : newName;
+    const st = s ? Store.stats(s.id) : { credit: 0, debt: 0, debtBefore: 0, visits: 0, last: '' };
+    const time = U.time();
+    const daySlots = Store.slotsOfDay(date);
+    let slot = (Store.slotFor(date, time) || {}).id || null;
+    let units = 1, pay = 'none', method = s ? lastMethod(s.id) : 'efectivo';
+    const already = s ? Store.attsOn(date).filter((a) => a.sid === s.id) : [];
+
+    const payOpts = () => [
+      ['none', st.credit >= units ? 'Usa su saldo' : 'Paga al final'],
+      ['clase', units > 1 ? `${units} clases ${money(P().priceClass * units)}` : `Clase ${money(P().priceClass)}`],
+      ['semana', `Semana ${money(P().pricePack)}`]
+    ];
+    const preview = () => {
+      let credit = st.credit;
+      if (pay === 'clase') credit += units;
+      if (pay === 'semana') credit += P().packClasses;
+      const left = credit - units;
+      if (left >= 0) return `<div class="pv ok">${pay === 'none' ? 'Se descuenta de su saldo' : 'Paga ahora'} · le ${left === 1 ? 'queda' : 'quedan'} <b>${clases(left)}</b></div>`;
+      const owe = -left;
+      return `<div class="pv warn">Queda debiendo <b>${money(owe * P().priceClass)}</b> (${clases(owe)}) · aparece en “Cobrar al final”</div>`;
+    };
+
+    return modal({
+      html: `<div class="charge-head">${avatar(name, 'big')}<div><b>${esc(name)}</b><small>${s ? (st.credit > 0 ? `Saldo: ${clases(st.credit)}` : 'Sin saldo') + (st.visits ? ` · vino ${U.ago(st.last)}` : '') : 'Alumna nueva'}</small></div></div>
+        ${already.length ? `<div class="notice">Ya vino hoy (${hm12(already[0].time)}). Esto anota otra asistencia.</div>` : ''}
+        ${st.debtBefore ? `<div class="notice err">Debe ${money(st.debtBefore)} de antes. Se lo puedes cobrar al final.</div>` : ''}
+        <div class="lbl2">Clase</div>
+        <div class="chipsel" id="slots">${daySlots.map((sl) => `<button type="button" data-slot="${sl.id}">${esc(slotLabel(sl))}</button>`).join('')}<button type="button" data-slot="">Sin clase asignada</button></div>
+        <div class="lbl2">Clases que toma</div>
+        ${stepper('units', units)}
+        <div class="lbl2">¿Paga ahora?</div>
+        <div class="seg" id="pay"></div>
+        <div id="mwrap">${methodPicker(method)}</div>
+        <div id="pv"></div>`,
+      buttons: [
+        { label: 'Anotar asistencia', cls: 'primary big', value: () => {
+          let id = sid;
+          if (!id) id = Store.act('student.add', { id: Store.uid(), name: U.cleanName(newName), date }).id;
+          const sl = slot ? Store.slot(slot) : null;
+          if (pay === 'clase') Store.act('buy.add', { id: Store.uid(), sid: id, date, time, kind: 'clase', classes: units, amount: P().priceClass * units, method, cover: [] });
+          if (pay === 'semana') Store.act('buy.add', { id: Store.uid(), sid: id, date, time, kind: 'semana', classes: P().packClasses, amount: P().pricePack, method, cover: [] });
+          const a = Store.act('att.add', { id: Store.uid(), sid: id, date, time, slot: sl ? sl.id : null, iid: sl ? sl.iid : null, units, price: P().priceClass });
+          const x = Store.stats(id);
+          const owed = x.owedList.find((o) => o.att.id === a.id);
+          toast(owed ? `${name}: cobrar ${money(owed.amount)} al final` : `${name} · le ${x.credit === 1 ? 'queda' : 'quedan'} ${clases(x.credit)}`);
+          return a;
+        } },
+        { label: 'Cancelar', cls: 'ghost', value: null }
+      ],
+      onOpen: (w) => {
+        const sync = () => {
+          $$('#slots [data-slot]', w).forEach((b) => b.classList.toggle('on', (b.dataset.slot || null) === slot));
+          $('#units', w).textContent = units;
+          $('#pay', w).innerHTML = payOpts().map(([k, l]) => `<button type="button" data-p="${k}" class="${pay === k ? 'on' : ''}">${l}</button>`).join('');
+          $('#mwrap', w).hidden = pay === 'none';
+          $('#pv', w).innerHTML = preview();
+        };
+        $('#slots', w).onclick = (e) => { const b = e.target.closest('[data-slot]'); if (b) { slot = b.dataset.slot || null; sync(); } };
+        $('#pay', w).onclick = (e) => { const b = e.target.closest('[data-p]'); if (b) { pay = b.dataset.p; sync(); } };
+        w.addEventListener('click', (e) => { const b = e.target.closest('[data-step="units"]'); if (b) { units = Math.max(1, Math.min(4, units + +b.dataset.d)); sync(); } });
+        bindMethod(w, () => method, (m) => { method = m; });
+        sync();
+      }
+    });
+  }
+
+  // ---------- Cobrar al final de la clase ----------
+  async function collectSheet(sid) {
+    const s = Store.student(sid);
+    const st = Store.stats(sid);
+    if (!s || !st.debt) return;
+    let method = lastMethod(sid);
+    const todayIds = st.owedToday.map((o) => o.att.id);
+    const todayUnits = st.owedToday.reduce((t, o) => t + o.units, 0);
+    const buttons = [];
+    if (st.debtToday) buttons.push({ label: `Pagó la clase de hoy · ${money(st.debtToday)}`, cls: 'primary', value: 'today' });
+    if (st.debtToday && todayUnits <= P().packClasses) buttons.push({ label: `Compró la semana · ${money(P().pricePack)}`, value: 'pack' });
+    if (st.debtBefore) buttons.push({ label: `Pagó todo lo que debe · ${money(st.debt)}`, cls: st.debtToday ? '' : 'primary', value: 'all' });
+    buttons.push({ label: 'Me lo paga después', cls: 'ghost', value: null });
+    const act = await modal({
+      html: `<div class="charge-head">${avatar(s.name, 'big')}<div><b>${esc(s.name)}</b><small>Debe ${money(st.debt)}${st.credit > 0 ? ` · saldo ${clases(st.credit)}` : ''}</small></div></div>
+        ${debtBreakdown(st)}
+        ${st.debtToday && todayUnits <= P().packClasses ? `<p class="hint">“Compró la semana”: paga ${money(P().pricePack)}, la clase de hoy cuenta como 1 de ${P().packClasses} y le ${P().packClasses - todayUnits === 1 ? 'queda' : 'quedan'} ${clases(P().packClasses - todayUnits)}.</p>` : ''}
+        ${methodPicker(method)}`,
+      buttons,
+      onOpen: (w) => bindMethod(w, () => method, (m) => { method = m; })
+    });
+    const date = U.key(), time = U.time();
+    if (act === 'today') Store.act('pay.add', { id: Store.uid(), sid, date, time, amount: st.debtToday, method, atts: todayIds });
+    else if (act === 'pack') Store.act('buy.add', { id: Store.uid(), sid, date, time, kind: 'semana', classes: P().packClasses, amount: P().pricePack, method, cover: todayIds });
+    else if (act === 'all') Store.act('pay.add', { id: Store.uid(), sid, date, time, amount: st.debt, method, atts: st.owedList.map((o) => o.att.id) });
+    if (act) toast(act === 'pack' ? `Semana pagada · ${s.name}` : `Cobrado · ${s.name}`);
+  }
+
+  // Desglose: de qué es lo que debe
+  function debtBreakdown(st) {
+    const line = (o) => `<li><span>${U.weekdayShort(o.att.date)} ${U.shortDate(o.att.date)} · ${esc(attClass(o.att))}${o.units > 1 ? ` · ${clases(o.units)}` : ''}</span><b>${money(o.amount)}</b></li>`;
+    let h = '<div class="debt">';
+    if (st.owedToday.length) h += `<div class="dh">Debe de hoy</div><ul>${st.owedToday.map(line).join('')}</ul>`;
+    if (st.owedBefore.length) h += `<div class="dh">Debe de antes</div><ul>${st.owedBefore.map(line).join('')}</ul>`;
+    h += `<div class="dt"><span>Total</span><b>${money(st.debt)}</b></div></div>`;
+    return h;
+  }
+
+  // ---------- Una asistencia ya anotada ----------
+  async function attSheet(aid) {
+    const a = Store.att(aid);
+    if (!a) return;
+    const s = Store.student(a.sid) || { name: '—' };
+    const x = attState(a);
+    const st = Store.stats(a.sid);
+    const buttons = [];
+    if (x.cls === 'err') buttons.push({ label: 'Cobrar', cls: 'primary', value: 'collect' });
+    buttons.push({ label: 'Cambiar de clase', value: 'slot' });
+    buttons.push({ label: 'Ver alumna', value: 'student' });
+    buttons.push({ label: 'Eliminar asistencia', cls: 'danger', value: 'del' });
+    buttons.push({ label: 'Cerrar', cls: 'ghost', value: null });
+    const act = await modal({
+      html: `<div class="charge-head">${avatar(s.name, 'big')}<div><b>${esc(s.name)}</b><small>${U.longDate(a.date)} · ${hm12(a.time)}</small></div></div>
+        <div class="kv"><span>Clase</span><b>${esc(attClass(a))}</b></div>
+        <div class="kv"><span>Clases que tomó</span><b>${a.units}</b></div>
+        <div class="kv"><span>Estado</span><b class="${x.cls === 'err' ? 'errt' : 'okt'}">${x.cls === 'err' ? 'Debe ' + x.txt : x.txt + ' · ' + esc(x.sub)}</b></div>
+        <div class="kv"><span>Saldo actual</span><b>${clases(st.credit)}</b></div>
+        ${a.by ? `<div class="kv"><span>Anotó</span><b>${esc(a.by)}</b></div>` : ''}`,
+      buttons
+    });
+    if (act === 'collect') return collectSheet(a.sid);
+    if (act === 'student') return studentSheet(a.sid);
+    if (act === 'slot') {
+      const list = Store.slotsOfDay(a.date);
+      const v = await modal({ title: 'Cambiar de clase', html: `<div class="chipsel col">${list.map((sl) => `<button type="button" data-slot="${sl.id}" class="${sl.id === a.slot ? 'on' : ''}">${esc(slotLabel(sl))}</button>`).join('')}<button type="button" data-slot="" class="${!a.slot ? 'on' : ''}">Sin clase asignada</button></div>`,
+        buttons: [{ label: 'Cancelar', cls: 'ghost', value: null }],
+        onOpen: (w, close) => { $('.chipsel', w).onclick = (e) => { const b = e.target.closest('[data-slot]'); if (b) close({ slot: b.dataset.slot || null }); }; } });
+      if (v) { const sl = v.slot ? Store.slot(v.slot) : null; Store.act('att.edit', { id: a.id, slot: sl ? sl.id : null, iid: sl ? sl.iid : null }); toast('Clase cambiada'); }
+    }
+    if (act === 'del' && await confirmBox('¿Eliminar asistencia?', `<p>${esc(s.name)} · ${U.longDate(a.date)}. Si usó saldo, se le regresa.</p>`, 'Eliminar', true)) {
+      Store.act('void', { id: a.id }); toast('Asistencia eliminada');
+    }
+  }
+
+  // ================= Alumnas =================
+  let studentFilter = 'activas';
+  let alumQ = '';
+  function viewStudents() {
+    const today = U.key();
+    const all = S().students.map((s) => ({ s, st: Store.stats(s.id, today), archived: Store.isArchived(s.id, today) }));
+    const groups = {
+      activas: all.filter((x) => !x.archived),
+      deben: all.filter((x) => x.st.debt > 0),
+      archivadas: all.filter((x) => x.archived)
+    };
+    app.innerHTML = `${header('Alumnas')}
+      <div class="wrap">
+        <div class="search" style="margin-top:6px">${ICON.search}<input id="q" type="search" placeholder="Buscar alumna…" autocomplete="off" aria-label="Buscar alumna" value="${esc(alumQ)}"></div>
+        <div class="seg" id="seg" style="margin-top:12px">${[['activas', 'Activas'], ['deben', 'Deben'], ['archivadas', 'Archivadas']]
+          .map(([k, l]) => `<button class="${studentFilter === k ? 'on' : ''}" data-f="${k}">${l} (${groups[k].length})</button>`).join('')}</div>
+        <div id="list" style="margin-top:12px"></div>
+        <button class="btn block" id="add" style="margin-top:14px">${ICON.plus} Agregar alumna</button>
+      </div>`;
+
+    function draw() {
+      const nq = U.norm(alumQ);
+      const match = (x) => !nq || U.norm(x.s.name).includes(nq);
+      const row = ({ s, st }, mode) => {
+        let right;
+        if (mode === 'hoy') right = `<span class="amt num err">${money(st.debtToday)}<small>de hoy</small></span>`;
+        else if (mode === 'antes') right = `<span class="amt num err">${money(st.debtBefore)}<small>de antes</small></span>`;
+        else if (st.debt) right = `<span class="amt num err">${money(st.debt)}<small>debe</small></span>`;
+        else right = `<span class="amt num">${st.credit}<small>${st.credit === 1 ? 'clase' : 'clases'} de saldo</small></span>`;
+        const sub = mode === 'hoy' ? `${clases(st.owedToday.reduce((t, o) => t + o.units, 0))} hoy`
+          : mode === 'antes' ? `${clases(st.owedBefore.reduce((t, o) => t + o.units, 0))} · desde el ${U.shortDate(st.owedBefore[0].att.date)}`
+          : `${clases(st.visits)} · ${st.visits ? 'vino ' + U.ago(st.last) : 'sin clases'}`;
+        return `<li><button class="row" data-sid="${s.id}">${avatar(s.name)}<span class="who"><b>${esc(s.name)}</b><small>${sub}</small></span>${right}</button></li>`;
+      };
+      const card = (list, mode) => `<div class="card"><ul class="rows">${list.map((x) => row(x, mode)).join('')}</ul></div>`;
+      let h = '';
+      if (studentFilter === 'deben') {
+        const hoy = groups.deben.filter((x) => x.st.debtToday > 0 && match(x)).sort((a, b) => b.st.debtToday - a.st.debtToday);
+        const antes = groups.deben.filter((x) => x.st.debtBefore > 0 && match(x)).sort((a, b) => b.st.debtBefore - a.st.debtBefore);
+        const tot = (l, k) => money(l.reduce((t, x) => t + x.st[k], 0));
+        h += `<div class="section first"><h2>Lo que deben de hoy</h2><span class="small">${hoy.length ? tot(hoy, 'debtToday') : ''}</span></div>`;
+        h += hoy.length ? card(hoy, 'hoy') : '<div class="card okcard"><b>Nadie debe la clase de hoy</b></div>';
+        h += `<div class="section"><h2>Lo que deben de antes</h2><span class="small">${antes.length ? tot(antes, 'debtBefore') : ''}</span></div>`;
+        h += antes.length ? card(antes, 'antes') : '<div class="card okcard"><b>Nadie debe de días pasados</b></div>';
+        h += '<p class="hint" style="margin:10px 4px">Toca a una alumna para ver el desglose de lo que debe.</p>';
+      } else {
+        const list = groups[studentFilter].filter(match).sort((a, b) => b.st.last.localeCompare(a.st.last) || a.s.name.localeCompare(b.s.name));
+        if (studentFilter === 'archivadas') h += `<p class="hint" style="margin:0 4px 10px">Llevan más de ${P().archiveDays} días sin venir (y no tienen saldo ni deuda). No se borran: si regresan, aparecen al buscarlas.</p>`;
+        h += list.length ? card(list) : `<div class="card empty"><div class="art">${ICON.wave}</div><b>No hay alumnas aquí</b>${studentFilter === 'activas' ? 'Agrégalas desde “Hoy” al anotar su asistencia.' : ''}</div>`;
+      }
+      $('#list').innerHTML = h;
+    }
+    $('#q').addEventListener('input', (e) => { alumQ = e.target.value; draw(); });
+    $('#seg').onclick = (e) => { const b = e.target.closest('[data-f]'); if (b) { studentFilter = b.dataset.f; render(); } };
+    $('#list').onclick = (e) => { const b = e.target.closest('[data-sid]'); if (b) studentSheet(b.dataset.sid); };
+    $('#add').onclick = async () => {
+      const name = await askText('Agregar alumna', 'Nombre completo', '');
+      if (!name) return;
+      if (Store.exactName(name)) return info('Ya existe', `<p>Ya hay una alumna llamada <b>${esc(U.cleanName(name))}</b>.</p>`);
+      const s = Store.act('student.add', { id: Store.uid(), name: U.cleanName(name), date: U.key() });
+      toast('Alumna agregada');
+      studentSheet(s.id);
+    };
+    draw();
+  }
+
+  async function askText(title, label, value, type = 'text') {
+    return modal({ title, html: `<label class="field"><span>${esc(label)}</span><input type="${type}" value="${esc(value)}" autocomplete="off" ${type === 'number' ? 'inputmode="decimal" min="0"' : 'autocapitalize="words"'}></label>`,
+      buttons: [{ label: 'Guardar', cls: 'primary', value: (w) => { const v = $('input', w).value.trim(); if (!v) { $('input', w).focus(); return false; } return v; } }, { label: 'Cancelar', cls: 'ghost', value: null }],
+      onOpen: (w) => { const i = $('input', w); i.focus(); i.select(); i.addEventListener('keydown', (e) => { if (e.key === 'Enter') $('button[data-i="0"]', w).click(); }); } });
+  }
+
+  async function studentSheet(sid) {
+    const s = Store.student(sid);
+    if (!s) return;
+    const st = Store.stats(sid);
+    // historial: asistencias, compras y pagos mezclados
+    const hist = [
+      ...st.atts.map((a) => ({ d: a.date, t: a.time, n: a.n, txt: `Asistió · ${attClass(a)}${a.units > 1 ? ` (${a.units})` : ''}`, v: '' })),
+      ...st.buys.map((b) => ({ d: b.date, t: b.time, n: b.n, txt: `Compró ${b.kind === 'semana' ? `semana (+${b.classes})` : clases(b.classes)} · ${METHOD[b.method]}`, v: money(b.amount) })),
+      ...st.pays.map((p) => ({ d: p.date, t: p.time, n: p.n, txt: `Pagó deuda · ${METHOD[p.method]}`, v: money(p.amount) }))
+    ].sort((a, b) => (b.d + b.t).localeCompare(a.d + a.t) || b.n - a.n).slice(0, 40);
+    const buttons = [];
+    if (st.debt) buttons.push({ label: `Cobrar deuda · ${money(st.debt)}`, cls: 'primary', value: 'collect' });
+    buttons.push({ label: 'Anotar asistencia', cls: st.debt ? '' : 'primary', value: 'attend' });
+    buttons.push({ label: 'Agregar saldo', value: 'buy' });
+    buttons.push({ label: 'Corregir nombre', value: 'rename' });
+    buttons.push({ label: 'Eliminar alumna', cls: 'danger', value: 'del' });
+    buttons.push({ label: 'Cerrar', cls: 'ghost', value: null });
+    const act = await modal({
+      html: `<div class="charge-head">${avatar(s.name, 'big')}<div><b>${esc(s.name)}</b><small>${st.visits ? `Última vez: ${U.longDate(st.last)}` : 'Sin clases todavía'}</small></div></div>
+        <div class="stats"><div><b class="num">${st.credit}</b><small>saldo (clases)</small></div><div><b class="num">${st.visits}</b><small>asistencias</small></div><div><b class="num" style="color:${st.debt ? 'var(--err)' : 'inherit'}">${money(st.debt)}</b><small>debe</small></div></div>
+        ${st.debt ? debtBreakdown(st) : ''}
+        ${hist.length ? `<div class="lbl2">Movimientos</div><ul class="hist">${hist.map((h) => `<li><span>${U.weekdayShort(h.d)} ${U.shortDate(h.d)} · ${esc(h.txt)}</span><b>${h.v}</b></li>`).join('')}</ul>` : ''}`,
+      buttons
+    });
+    if (act === 'collect') return collectSheet(sid);
+    if (act === 'attend') return attendSheet(sid);
+    if (act === 'buy') return buySheet(sid);
+    if (act === 'rename') {
+      const name = await askText('Corregir nombre', 'Nombre', s.name);
+      if (name) { Store.act('student.edit', { id: sid, name: U.cleanName(name) }); toast('Nombre corregido'); }
+    }
+    if (act === 'del' && await confirmBox('¿Eliminar alumna?', `<p>Se borrará <b>${esc(s.name)}</b> con sus asistencias, compras y pagos. Tus reportes ya no los contarán.</p>`, 'Eliminar', true)) {
+      Store.act('student.del', { id: sid }); toast('Alumna eliminada');
+    }
+  }
+
+  // Agregar saldo: clase suelta o semana
+  async function buySheet(sid) {
+    const s = Store.student(sid);
+    let kind = 'semana', n = 1, method = lastMethod(sid);
+    const amount = () => (kind === 'semana' ? P().pricePack : P().priceClass * n);
+    const res = await modal({
+      html: `<div class="charge-head">${avatar(s.name, 'big')}<div><b>${esc(s.name)}</b><small>Saldo actual: ${clases(Store.stats(sid).credit)}</small></div></div>
+        <div class="seg" id="kind"></div>
+        <div id="nwrap"><div class="lbl2">¿Cuántas clases?</div>${stepper('n', n)}</div>
+        <div class="amount"><output class="num" id="amt"></output></div>
+        ${methodPicker(method)}`,
+      buttons: [{ label: 'Agregar saldo', cls: 'primary big', value: () => {
+        Store.act('buy.add', { id: Store.uid(), sid, date: U.key(), time: U.time(), kind, classes: kind === 'semana' ? P().packClasses : n, amount: amount(), method, cover: [] });
+        return true;
+      } }, { label: 'Cancelar', cls: 'ghost', value: null }],
+      onOpen: (w) => {
+        const sync = () => {
+          $('#kind', w).innerHTML = [['semana', `Semana (${P().packClasses}) ${money(P().pricePack)}`], ['clase', `Clase ${money(P().priceClass)}`]].map(([k, l]) => `<button type="button" data-k="${k}" class="${kind === k ? 'on' : ''}">${l}</button>`).join('');
+          $('#nwrap', w).hidden = kind === 'semana';
+          $('#n', w).textContent = n;
+          $('#amt', w).textContent = money(amount());
+        };
+        $('#kind', w).onclick = (e) => { const b = e.target.closest('[data-k]'); if (b) { kind = b.dataset.k; sync(); } };
+        w.addEventListener('click', (e) => { const b = e.target.closest('[data-step="n"]'); if (b) { n = Math.max(1, Math.min(20, n + +b.dataset.d)); sync(); } });
+        bindMethod(w, () => method, (m) => { method = m; });
+        sync();
+      }
+    });
+    if (res) toast(`Saldo agregado · ${s.name} tiene ${clases(Store.stats(sid).credit)}`);
+  }
+
+  // ================= Inventario =================
+  let invCat = 'bebidas';
+  function viewInventory() {
+    const today = U.key();
+    const salesToday = S().sales.filter((x) => x.date === today);
+    const items = S().items.filter((i) => i.active && i.cat === invCat).sort((a, b) => a.name.localeCompare(b.name));
+    const low = S().items.filter((i) => i.active && Store.stockOf(i.id) <= 3).length;
+    app.innerHTML = `${header('Inventario')}
+      <div class="wrap">
+        <div class="kpis" style="margin-top:6px">
+          <div class="kpi"><div class="k">Vendido hoy</div><div class="v num">${money(salesToday.reduce((t, x) => t + x.amount, 0))}</div><div class="d muted">${U.plural(salesToday.reduce((t, x) => t + x.qty, 0), 'pieza', 'piezas')}</div></div>
+          <div class="kpi"><div class="k">Por acabarse</div><div class="v num ${low ? 'warn' : ''}">${low}</div><div class="d muted">3 o menos</div></div>
+        </div>
+        <div class="seg" id="cat" style="margin-top:12px">${[['bebidas', 'Bebidas'], ['productos', 'Productos']].map(([k, l]) => `<button class="${invCat === k ? 'on' : ''}" data-c="${k}">${l} (${S().items.filter((i) => i.active && i.cat === k).length})</button>`).join('')}</div>
+        <div style="margin-top:12px">${items.length ? `<div class="card"><ul class="rows">${items.map((i) => {
+          const q = Store.stockOf(i.id);
+          return `<li><button class="row" data-item="${i.id}"><span class="av sq ${invCat}">${esc(ini2(i.name))}</span>
+            <span class="who"><b>${esc(i.name)}</b><small>${money(i.price)}</small></span>
+            <span class="qty ${q <= 0 ? 'out' : q <= 3 ? 'low' : ''}">${q <= 0 ? 'Agotado' : `${q}<small>${q === 1 ? 'pieza' : 'piezas'}</small>`}</span></button></li>`;
+        }).join('')}</ul></div>` : `<div class="card empty"><div class="art">${ICON.box}</div><b>Sin ${invCat} todavía</b>Agrega lo que vendes en el estudio.</div>`}</div>
+        <button class="btn primary block" id="add" style="margin-top:14px">${ICON.plus} Nuevo producto</button>
+        ${salesToday.length ? `<div class="section"><h2>Ventas de hoy</h2></div><div class="card"><ul class="rows">${salesToday.sort((a, b) => b.time.localeCompare(a.time)).map((x) => `<li><button class="row" data-sale="${x.id}" style="min-height:54px"><span class="who"><b>${esc(x.name)}${x.qty > 1 ? ` × ${x.qty}` : ''}</b><small>${hm12(x.time)} · ${mIcon(x.method)}${METHOD[x.method]}</small></span><span class="amt num">${money(x.amount)}</span></button></li>`).join('')}</ul></div>` : ''}
+      </div>`;
+    $('#cat').onclick = (e) => { const b = e.target.closest('[data-c]'); if (b) { invCat = b.dataset.c; render(); } };
+    $('#add').onclick = () => itemForm(null);
+    app.querySelector('.wrap').addEventListener('click', async (e) => {
+      const it = e.target.closest('[data-item]'); if (it) return itemSheet(it.dataset.item);
+      const sa = e.target.closest('[data-sale]');
+      if (sa) {
+        const x = S().sales.find((y) => y.id === sa.dataset.sale);
+        if (x && await confirmBox('¿Cancelar venta?', `<p>${esc(x.name)} × ${x.qty} · ${money(x.amount)}. La pieza regresa al inventario.</p>`, 'Cancelar venta', true)) { Store.act('void', { id: x.id }); toast('Venta cancelada'); }
+      }
+    });
+  }
+
+  async function itemForm(id) {
+    const it = id ? Store.item(id) : null;
+    const res = await modal({
+      title: it ? 'Editar producto' : 'Nuevo producto',
+      html: `${it ? '' : `<div class="seg" id="cat">${[['bebidas', 'Bebida'], ['productos', 'Producto']].map(([k, l]) => `<button type="button" data-c="${k}" class="${invCat === k ? 'on' : ''}">${l}</button>`).join('')}</div>`}
+        <label class="field"><span>Nombre</span><input id="n" type="text" value="${esc(it ? it.name : '')}" placeholder="${invCat === 'bebidas' ? 'Ej. Agua 600 ml' : 'Ej. Playera talla M'}" autocomplete="off"></label>
+        <label class="field"><span>Precio de venta</span><input id="p" type="number" inputmode="decimal" min="0" value="${it ? it.price : ''}" placeholder="$0"></label>
+        ${it ? '' : '<label class="field"><span>Cantidad que tienes</span><input id="q" type="number" inputmode="numeric" min="0" value="" placeholder="0"></label>'}`,
+      buttons: [{ label: 'Guardar', cls: 'primary', value: (w) => {
+        const name = $('#n', w).value.trim(), price = parseFloat($('#p', w).value);
+        if (!name) { $('#n', w).focus(); return false; }
+        if (!(price >= 0)) { $('#p', w).focus(); return false; }
+        const cat = it ? it.cat : ($('#cat .on', w) || {}).dataset.c || invCat;
+        return { name, price, qty: it ? 0 : Math.max(0, parseInt($('#q', w).value, 10) || 0), cat };
+      } }, { label: 'Cancelar', cls: 'ghost', value: null }],
+      onOpen: (w) => {
+        const c = $('#cat', w); if (c) c.onclick = (e) => { const b = e.target.closest('[data-c]'); if (b) $$('[data-c]', c).forEach((x) => x.classList.toggle('on', x === b)); };
+        $('#n', w).focus();
+      }
+    });
+    if (!res) return;
+    if (it) { Store.act('item.edit', { id: it.id, name: res.name, price: res.price }); toast('Producto actualizado'); }
+    else { invCat = res.cat; Store.act('item.add', { id: Store.uid(), cat: res.cat, name: res.name, price: res.price, qty: res.qty, date: U.key(), time: U.time() }); toast('Producto agregado'); }
+  }
+
+  async function itemSheet(id) {
+    const it = Store.item(id);
+    if (!it) return;
+    const q = Store.stockOf(id);
+    const moves = [
+      ...S().stock.filter((x) => x.item === id).map((x) => ({ d: x.date, t: x.time, n: x.n, txt: x.id.endsWith(':ini') ? 'Inventario inicial' : 'Entró mercancía', v: `+${x.qty}` })),
+      ...S().sales.filter((x) => x.item === id).map((x) => ({ d: x.date, t: x.time, n: x.n, txt: `Venta · ${money(x.amount)}`, v: `−${x.qty}` }))
+    ].sort((a, b) => (b.d + b.t).localeCompare(a.d + a.t) || b.n - a.n).slice(0, 15);
+    const act = await modal({
+      html: `<div class="charge-head"><span class="av sq big ${it.cat}">${esc(ini2(it.name))}</span><div><b>${esc(it.name)}</b><small>${it.cat === 'bebidas' ? 'Bebida' : 'Producto'} · ${money(it.price)}</small></div></div>
+        <div class="stats two"><div><b class="num ${q <= 0 ? 'errt' : q <= 3 ? 'warnt' : ''}">${q}</b><small>en existencia</small></div><div><b class="num">${money(Math.max(0, q) * it.price)}</b><small>valor a precio de venta</small></div></div>
+        ${moves.length ? `<div class="lbl2">Movimientos</div><ul class="hist">${moves.map((m) => `<li><span>${U.shortDate(m.d)} · ${esc(m.txt)}</span><b>${m.v}</b></li>`).join('')}</ul>` : ''}`,
+      buttons: [
+        { label: 'Vender', cls: 'primary', value: 'sell', hidden: q <= 0 },
+        { label: 'Agregar mercancía', cls: q <= 0 ? 'primary' : '', value: 'stock' },
+        { label: 'Editar nombre o precio', value: 'edit' },
+        { label: 'Quitar del inventario', cls: 'danger', value: 'del' },
+        { label: 'Cerrar', cls: 'ghost', value: null }
+      ]
+    });
+    if (act === 'sell') return sellSheet(id);
+    if (act === 'stock') return stockSheet(id);
+    if (act === 'edit') return itemForm(id);
+    if (act === 'del' && await confirmBox('¿Quitar producto?', `<p>${esc(it.name)} deja de aparecer. Sus ventas se quedan en los reportes.</p>`, 'Quitar', true)) { Store.act('item.del', { id }); toast('Producto quitado'); }
+  }
+
+  async function sellSheet(id) {
+    const it = Store.item(id);
+    const max = Store.stockOf(id);
+    let n = 1, method = 'efectivo';
+    const res = await modal({
+      html: `<div class="charge-head"><span class="av sq big ${it.cat}">${esc(ini2(it.name))}</span><div><b>Vender ${esc(it.name)}</b><small>Hay ${max} · ${money(it.price)} c/u</small></div></div>
+        ${stepper('n', n)}
+        <div class="amount"><output class="num" id="amt">${money(it.price)}</output></div>
+        ${methodPicker(method)}`,
+      buttons: [{ label: 'Registrar venta', cls: 'primary big', value: () => {
+        Store.act('sale.add', { id: Store.uid(), item: id, name: it.name, qty: n, price: it.price, amount: it.price * n, method, date: U.key(), time: U.time() });
+        return true;
+      } }, { label: 'Cancelar', cls: 'ghost', value: null }],
+      onOpen: (w) => {
+        w.addEventListener('click', (e) => { const b = e.target.closest('[data-step="n"]'); if (b) { n = Math.max(1, Math.min(max, n + +b.dataset.d)); $('#n', w).textContent = n; $('#amt', w).textContent = money(it.price * n); } });
+        bindMethod(w, () => method, (m) => { method = m; });
+      }
+    });
+    if (res) toast(`Vendido: ${it.name}${n > 1 ? ' × ' + n : ''}`);
+  }
+
+  async function stockSheet(id) {
+    const it = Store.item(id);
+    let n = it.cat === 'bebidas' ? 12 : 5;
+    const res = await modal({
+      html: `<div class="charge-head"><span class="av sq big ${it.cat}">${esc(ini2(it.name))}</span><div><b>Entró mercancía</b><small>${esc(it.name)} · hay ${Store.stockOf(id)}</small></div></div>
+        <div class="lbl2">¿Cuántas piezas llegaron?</div>${stepper('n', n)}`,
+      buttons: [{ label: 'Agregar al inventario', cls: 'primary big', value: () => { Store.act('stock.add', { id: Store.uid(), item: id, qty: n, date: U.key(), time: U.time() }); return true; } }, { label: 'Cancelar', cls: 'ghost', value: null }],
+      onOpen: (w) => { w.addEventListener('click', (e) => { const b = e.target.closest('[data-step="n"]'); if (b) { n = Math.max(1, Math.min(999, n + +b.dataset.d)); $('#n', w).textContent = n; } }); }
+    });
+    if (res) toast(`Ahora hay ${Store.stockOf(id)} de ${it.name}`);
+  }
+
+  // ================= Instructores =================
+  let instTab = 'horario';
+  let iKind = 'mes', iAnchor = U.key();
+  function viewInstructors() {
+    const active = S().insts.filter((i) => i.active).sort((a, b) => a.name.localeCompare(b.name));
+    app.innerHTML = `${header('Instructores')}
+      <div class="wrap">
+        <div class="seg" id="itab" style="margin-top:6px">${[['horario', 'Horario'], ['reporte', 'Reporte']].map(([k, l]) => `<button class="${instTab === k ? 'on' : ''}" data-t="${k}">${l}</button>`).join('')}</div>
+        <div id="ibody"></div>
+      </div>`;
+    $('#itab').onclick = (e) => { const b = e.target.closest('[data-t]'); if (b) { instTab = b.dataset.t; render(); } };
+    const body = $('#ibody');
+
+    if (instTab === 'horario') {
+      const days = WEEK.map((d) => ({ d, list: S().slots.filter((s) => s.day === d).sort((a, b) => a.start.localeCompare(b.start)) }));
+      const today = U.toDate(U.key()).getDay();
+      body.innerHTML = `${days.some((x) => x.list.length) ? days.filter((x) => x.list.length).map(({ d, list }) => `
+          <div class="section"><h2>${DAYS[d]}${d === today ? ' <span class="chip">hoy</span>' : ''}</h2></div>
+          <div class="card"><ul class="rows">${list.map((s) => { const i = Store.inst(s.iid); return `<li><button class="row slotrow" data-slot="${s.id}"><span class="time">${hm12(s.start)}<small>a ${hm12(s.end)}</small></span><span class="who"><b>${esc(i ? i.name : 'Sin instructor')}</b></span>${i ? avatar(i.name) : ''}</button></li>`; }).join('')}</ul></div>`).join('')
+        : `<div class="card empty" style="margin-top:12px"><div class="art">${ICON.teacher}</div><b>El horario está vacío</b>${active.length ? 'Agrega las clases de la semana.' : 'Primero agrega a tus instructores.'}</div>`}
+        <button class="btn primary block" id="addslot" style="margin-top:14px" ${active.length ? '' : 'disabled'}>${ICON.plus} Agregar clase al horario</button>
+        <div class="section"><h2>Instructores</h2><span class="small">${active.length}</span></div>
+        ${active.length ? `<div class="card"><ul class="rows">${active.map((i) => { const n = S().slots.filter((s) => s.iid === i.id).length; return `<li><button class="row" data-inst="${i.id}">${avatar(i.name)}<span class="who"><b>${esc(i.name)}</b><small>${U.plural(n, 'clase', 'clases')} por semana</small></span></button></li>`; }).join('')}</ul></div>` : ''}
+        <button class="btn block" id="addinst" style="margin-top:12px">${ICON.plus} Agregar instructor</button>`;
+      $('#addslot').onclick = () => slotForm(null);
+      $('#addinst').onclick = async () => {
+        const name = await askText('Agregar instructor', 'Nombre', '');
+        if (name) { Store.act('inst.add', { id: Store.uid(), name: U.cleanName(name) }); toast('Instructor agregado'); }
+      };
+      body.addEventListener('click', (e) => {
+        const s = e.target.closest('[data-slot]'); if (s) return slotForm(s.dataset.slot);
+        const i = e.target.closest('[data-inst]'); if (i) return instSheet(i.dataset.inst);
+      });
+    } else {
+      const today = U.key();
+      const per = Reports.period(iKind, iAnchor);
+      const isCurrent = per.end >= today;
+      const rows = Reports.byInstructor(per.start, per.end);
+      const total = rows.reduce((t, r) => t + r.visits, 0);
+      const mx = Math.max(1, ...rows.map((r) => r.visits));
+      body.innerHTML = `<div class="seg" id="kind" style="margin-top:12px">${[['dia', 'Día'], ['semana', 'Semana'], ['mes', 'Mes']].map(([k, l]) => `<button class="${iKind === k ? 'on' : ''}" data-k="${k}">${l}</button>`).join('')}</div>
+        <div class="period"><button class="icon-btn" id="prev" aria-label="Anterior">${ICON.left}</button><b>${esc(per.label)}</b><button class="icon-btn" id="next" aria-label="Siguiente" ${isCurrent ? 'disabled' : ''}>${ICON.right}</button></div>
+        <div class="panel"><h3>Alumnas por instructor <small>· ${U.plural(total, 'asistencia', 'asistencias')}</small></h3>
+          ${rows.length ? `<ul class="irank">${rows.map((r) => `<li>${avatar(r.name)}<div class="ib"><div class="it"><b>${esc(r.name)}</b><span class="num">${r.visits}</span></div><i style="width:${(r.visits / mx) * 100}%"></i>
+            <small>${U.plural(r.students, 'alumna distinta', 'alumnas distintas')} · ${U.plural(r.sessions, 'clase dada', 'clases dadas')}${r.sessions ? ` · ${r.avg.toFixed(1)} por clase` : ''}</small></div></li>`).join('')}</ul>`
+          : '<p class="hint">Todavía no hay instructores.</p>'}
+        </div>
+        <p class="hint" style="margin:10px 4px">Cada vez que una alumna va a una clase cuenta como 1 asistencia para el instructor de esa clase.</p>`;
+      $('#kind').onclick = (e) => { const b = e.target.closest('[data-k]'); if (b) { iKind = b.dataset.k; iAnchor = today; render(); } };
+      $('#prev').onclick = () => { iAnchor = per.prev; render(); };
+      $('#next').onclick = () => { if (!isCurrent) { iAnchor = per.next > today ? today : per.next; render(); } };
+    }
+  }
+
+  async function slotForm(id) {
+    const s = id ? Store.slot(id) : null;
+    const insts = S().insts.filter((i) => i.active || (s && i.id === s.iid));
+    let day = s ? s.day : U.toDate(U.key()).getDay(), iid = s ? s.iid : (insts[0] || {}).id;
+    const res = await modal({
+      title: s ? 'Editar clase' : 'Nueva clase en el horario',
+      html: `<div class="lbl2">Día</div><div class="chipsel" id="day">${WEEK.map((d) => `<button type="button" data-d="${d}" class="${d === day ? 'on' : ''}">${DAYS[d].slice(0, 3)}</button>`).join('')}</div>
+        <div class="two-col"><label class="field"><span>Empieza</span><input id="st" type="time" value="${s ? s.start : '19:00'}"></label><label class="field"><span>Termina</span><input id="en" type="time" value="${s ? s.end : '20:00'}"></label></div>
+        <div class="lbl2">Instructor</div><div class="chipsel" id="ins">${insts.map((i) => `<button type="button" data-i2="${i.id}" class="${i.id === iid ? 'on' : ''}">${esc(i.name)}</button>`).join('')}</div>`,
+      buttons: [
+        { label: 'Guardar', cls: 'primary', value: (w) => {
+          const st = $('#st', w).value, en = $('#en', w).value;
+          if (!st || !en || en <= st) { $('#en', w).focus(); return false; }
+          return { day, start: st, end: en, iid };
+        } },
+        ...(s ? [{ label: 'Quitar del horario', cls: 'danger', value: 'del' }] : []),
+        { label: 'Cancelar', cls: 'ghost', value: null }
+      ],
+      onOpen: (w) => {
+        $('#day', w).onclick = (e) => { const b = e.target.closest('[data-d]'); if (b) { day = +b.dataset.d; $$('[data-d]', w).forEach((x) => x.classList.toggle('on', x === b)); } };
+        $('#ins', w).onclick = (e) => { const b = e.target.closest('[data-i2]'); if (b) { iid = b.dataset.i2; $$('[data-i2]', w).forEach((x) => x.classList.toggle('on', x === b)); } };
+      }
+    });
+    if (res === 'del') { Store.act('slot.del', { id }); toast('Clase quitada del horario'); return; }
+    if (!res) return;
+    if (s) { Store.act('slot.edit', { id, ...res }); toast('Horario actualizado'); }
+    else { Store.act('slot.add', { id: Store.uid(), ...res }); toast('Clase agregada al horario'); }
+  }
+
+  async function instSheet(id) {
+    const i = Store.inst(id);
+    const per = Reports.period('mes', U.key());
+    const r = Reports.byInstructor(per.start, per.end).find((x) => x.iid === id) || { visits: 0, students: 0, sessions: 0 };
+    const slots = S().slots.filter((s) => s.iid === id).sort((a, b) => WEEK.indexOf(a.day) - WEEK.indexOf(b.day) || a.start.localeCompare(b.start));
+    const act = await modal({
+      html: `<div class="charge-head">${avatar(i.name, 'big')}<div><b>${esc(i.name)}</b><small>${U.plural(slots.length, 'clase', 'clases')} por semana</small></div></div>
+        <div class="stats"><div><b class="num">${r.visits}</b><small>asistencias este mes</small></div><div><b class="num">${r.students}</b><small>alumnas distintas</small></div><div><b class="num">${r.sessions}</b><small>clases dadas</small></div></div>
+        ${slots.length ? `<div class="lbl2">Sus clases</div><ul class="hist">${slots.map((s) => `<li><span>${DAYS[s.day]}</span><b>${hm12(s.start)} a ${hm12(s.end)}</b></li>`).join('')}</ul>` : ''}`,
+      buttons: [{ label: 'Corregir nombre', value: 'rename' }, { label: 'Quitar instructor', cls: 'danger', value: 'del' }, { label: 'Cerrar', cls: 'ghost', value: null }]
+    });
+    if (act === 'rename') { const name = await askText('Corregir nombre', 'Nombre', i.name); if (name) { Store.act('inst.edit', { id, name: U.cleanName(name) }); toast('Nombre corregido'); } }
+    if (act === 'del' && await confirmBox('¿Quitar instructor?', `<p>${esc(i.name)} sale del equipo${slots.length ? ` y se quitan sus ${U.plural(slots.length, 'clase', 'clases')} del horario` : ''}. Sus asistencias pasadas se quedan en los reportes.</p>`, 'Quitar', true)) {
+      Store.act('inst.del', { id }); toast('Instructor quitado');
+    }
+  }
+
+  // ================= Reportes =================
+  let rKind = 'semana';
+  let rAnchor = U.key();
+  function viewReports() {
+    const today = U.key();
+    const per = Reports.period(rKind, rAnchor);
+    const cur = Reports.summary(per.start, per.end);
+    const prevP = Reports.period(rKind, per.prev);
+    const isCurrent = per.end >= today;
+    const prevEnd = isCurrent && rKind !== 'dia' ? U.addDays(prevP.start, U.diffDays(per.start, today)) : prevP.end;
+    const prev = Reports.summary(prevP.start, prevEnd < prevP.end ? prevEnd : prevP.end);
+    const pct = prev.income ? Math.round(((cur.income - prev.income) / prev.income) * 100) : null;
+    const delta = pct === null ? '' : pct === 0 ? `Igual que ${({ 'semana pasada': 'la semana pasada', 'mes pasado': 'el mes pasado' })[per.prevLabel] || per.prevLabel}${isCurrent && rKind !== 'dia' ? ' (mismos días)' : ''}` : `${pct > 0 ? '▲' : '▼'} ${Math.abs(pct)}% vs ${per.prevLabel}${isCurrent && rKind !== 'dia' ? ' (mismos días)' : ''}`;
+    const debts = Reports.debts(today);
+    const owedAll = debts.reduce((t, d) => t + d.st.debt, 0);
+
+    app.innerHTML = `${header('Reportes')}
+      <div class="wrap">
+        <div class="seg" id="kind">${[['dia', 'Día'], ['semana', 'Semana'], ['mes', 'Mes']].map(([k, l]) => `<button class="${rKind === k ? 'on' : ''}" data-k="${k}">${l}</button>`).join('')}</div>
+        <div class="period"><button class="icon-btn" id="prev" aria-label="Anterior">${ICON.left}</button><b>${esc(per.label)}</b><button class="icon-btn" id="next" aria-label="Siguiente" ${isCurrent ? 'disabled' : ''}>${ICON.right}</button></div>
+        <div class="kpis">
+          <div class="kpi wide"><div class="k">Ingresos</div><div class="v num">${money(cur.income)}</div><div class="d">${delta}</div></div>
+          <div class="kpi"><div class="k">Gastos</div><div class="v num">${money(cur.expenses)}</div></div>
+          <div class="kpi"><div class="k">Ganancia</div><div class="v num ${cur.profit < 0 ? 'err' : 'ok'}">${money(cur.profit)}</div></div>
+          <div class="kpi"><div class="k">Asistencias</div><div class="v num">${cur.visits}</div><div class="d muted">${cur.sessions ? `${cur.avgPerClass.toFixed(0)} por clase` : 'sin clases'}</div></div>
+          <div class="kpi"><div class="k">Te deben (hoy)</div><div class="v num ${owedAll ? 'err' : ''}">${money(owedAll)}</div><div class="d muted">${U.plural(debts.length, 'alumna', 'alumnas')}</div></div>
+        </div>
+        ${rKind === 'dia' ? '' : '<div class="panel"><h3>Ingresos por día <small>· toca una barra</small></h3><div id="chart"></div></div>'}
+        <div class="panel"><h3>De dónde viene el dinero</h3><div id="from"></div></div>
+        <div class="panel"><h3>Cómo te pagan</h3><div id="split"></div></div>
+        ${rKind === 'dia' ? '<div class="panel"><h3>Movimientos del día</h3><div id="daylist"></div></div>' : '<div class="panel"><h3>Las que más vinieron</h3><ul class="rank" id="rank"></ul></div>'}
+        <div class="panel"><h3 class="h3row">Gastos <button class="btn ghost" id="addexp">${ICON.plus} Agregar</button></h3><div id="exp"></div></div>
+        <button class="btn primary block big" id="excel" style="margin-top:16px">Exportar reporte</button>
+      </div>`;
+
+    $('#kind').onclick = (e) => { const b = e.target.closest('[data-k]'); if (b) { rKind = b.dataset.k; rAnchor = today; render(); } };
+    $('#prev').onclick = () => { rAnchor = per.prev; render(); };
+    $('#next').onclick = () => { if (!isCurrent) { rAnchor = per.next > today ? today : per.next; render(); } };
+
+    if (rKind !== 'dia') {
+      Charts.bars($('#chart'), Reports.daily(per.start, per.end).map((d) => ({
+        key: d.key, label: rKind === 'semana' ? U.weekdayShort(d.key) : String(+d.key.slice(8)), value: d.income, muted: d.key > today,
+        tip: `${U.weekdayShort(d.key)} ${U.shortDate(d.key)} · ${U.plural(d.visits, 'asistencia', 'asistencias')}`
+      })));
+    }
+    Charts.split($('#from'), [
+      { label: 'Clases', value: cur.classesIncome, color: 'var(--brand)' },
+      { label: 'Bebidas', value: cur.drinksIncome, color: 'var(--cash)' },
+      { label: 'Productos', value: cur.productsIncome, color: 'var(--orange)' }
+    ]);
+    Charts.split($('#split'), [
+      { label: 'Efectivo', value: cur.cash, color: 'var(--cash)' },
+      { label: 'Transferencia', value: cur.transfer, color: 'var(--transfer)' }
+    ]);
+    if (rKind === 'dia') {
+      const l = cur.incomeList;
+      $('#daylist').innerHTML = l.length ? `<ul class="rows">${l.map((x) => { const who = x.sid ? (Store.student(x.sid) || { name: '—' }).name : x.sub; return `<li><div class="row static">${x.sid ? avatar(who) : `<span class="av sq ${x.kind}">${esc(ini2(who))}</span>`}<span class="who"><b>${esc(who)}</b><small>${hm12(x.time)} · ${mIcon(x.method)}${esc(x.sid ? x.sub : x.kind === 'bebidas' ? 'Bebida' : 'Producto')}${x.qty > 1 ? ' × ' + x.qty : ''}</small></span><span class="amt num">${money(x.amount)}</span></div></li>`; }).join('')}</ul>` : '<p class="hint">No hubo movimientos este día.</p>';
+    } else {
+      const top = Reports.top(per.start, per.end, 5);
+      const mx = top.length ? top[0].visits : 1;
+      $('#rank').innerHTML = top.length ? top.map(({ s, visits }) => `<li>${avatar(s.name)}<div class="bar-bg"><span>${esc(s.name)}</span><i style="width:${(visits / mx) * 100}%"></i></div><b>${U.plural(visits, 'clase', 'clases')}</b></li>`).join('') : '<p class="hint">Sin clases en este periodo.</p>';
+    }
+    $('#exp').innerHTML = cur.expenseList.length ? `<ul class="rows">${cur.expenseList.map((e) => `<li><button class="row" data-eid="${e.id}" style="min-height:52px;padding:8px 2px"><span class="who"><b>${esc(e.concept)}</b><small>${U.shortDate(e.date)}</small></span><span class="amt num" style="color:var(--orange)">−${money(e.amount)}</span></button></li>`).join('')}</ul>` : '<p class="hint">Sin gastos en este periodo.</p>';
+    $('#exp').onclick = async (e) => {
+      const b = e.target.closest('[data-eid]');
+      if (!b) return;
+      const ex = S().exps.find((x) => x.id === b.dataset.eid);
+      if (ex && await confirmBox('¿Eliminar gasto?', `<p>${esc(ex.concept)} · ${money(ex.amount)}</p>`, 'Eliminar', true)) { Store.act('void', { id: ex.id }); toast('Gasto eliminado'); }
+    };
+    $('#addexp').onclick = addExpense;
+    $('#excel').onclick = () => exportReport(per);
+  }
+
+  async function addExpense() {
+    const res = await modal({
+      title: 'Nuevo gasto',
+      html: `<label class="field"><span>¿En qué fue?</span><input id="c" type="text" placeholder="Ej. Renta del salón" autocomplete="off"></label>
+        <label class="field"><span>¿Cuánto?</span><input id="a" type="number" inputmode="decimal" min="0" placeholder="$0"></label>
+        <label class="field"><span>Fecha</span><input id="d" type="date"></label>`,
+      buttons: [{ label: 'Guardar gasto', cls: 'primary', value: (w) => {
+        const amount = parseFloat($('#a', w).value);
+        if (!(amount > 0)) { $('#a', w).focus(); return false; }
+        return { concept: $('#c', w).value.trim() || 'Gasto', amount, date: $('#d', w).value || U.key() };
+      } }, { label: 'Cancelar', cls: 'ghost', value: null }],
+      onOpen: (w) => { $('#d', w).value = U.key(); $('#d', w).max = U.key(); $('#c', w).focus(); }
+    });
+    if (res) { Store.act('exp.add', { id: Store.uid(), ...res }); toast('Gasto guardado'); }
+  }
+
+  function exportReport(per = Reports.period('mes', U.key())) {
+    if (!Reports.span()) return info('Aún no hay datos', '<p>Cuando haya asistencias o ventas podrás exportar tu reporte.</p>');
+    const name = `Ritmo_${per.kind === 'dia' ? per.start : per.kind === 'semana' ? 'semana_' + per.start : per.start.slice(0, 7)}`;
+    return deliver(() => Excel.build(), () => Pdf.build(per), name, 'Reporte listo');
+  }
+
+  // ================= Ajustes =================
+  function viewSettings() {
+    const st = P();
+    app.innerHTML = `<header class="top"><button class="icon-btn" data-go="hoy" aria-label="Atrás">${ICON.left}</button><h1 style="font-size:22px">Ajustes</h1></header>
+      <div class="wrap">
+        ${S().meta.demo ? `<div class="banner"><span class="e">${ICON.spark}</span><div><b>Estás viendo datos de ejemplo</b>Cuando quieran usarla de verdad, bórrenlos abajo.</div></div>` : ''}
+        <div class="section first"><h2>Precios</h2></div>
+        <div class="card">
+          <div class="set"><h3>Clase suelta</h3><p>Lo que cuesta una clase (y lo que queda a deber quien viene sin saldo).</p>${stepper('pc', money(st.priceClass))}</div>
+          <div class="set"><h3>Semana</h3><p>Paquete de clases que se gastan como quieran. No caduca.</p>${stepper('pp', money(st.pricePack))}
+            <div class="stepper" style="margin-top:10px"><button class="icon-btn" data-step="pn" data-d="-1">−</button><output class="num" id="pn">${clases(st.packClasses)}</output><button class="icon-btn" data-step="pn" data-d="1">+</button></div></div>
+          <div class="set"><h3>Archivar alumnas</h3><p>Si no vienen en estos días (y no tienen saldo ni deuda), se guardan aparte.</p>${stepper('ad', st.archiveDays + ' días')}</div>
+        </div>
+        <div class="section"><h2>Tus cuentas</h2></div>
+        <div class="card"><div class="set"><h3>Reporte del mes</h3><p>Excel completo (y PDF para mandar por WhatsApp en Android).</p><button class="btn primary block" id="excel">Exportar reporte</button></div>
+          <div class="set"><h3>Respaldo</h3><p>Descarga todo lo que se ha capturado (por si acaso). El servidor también guarda una copia diaria.</p><a class="btn block" href="/api/respaldo" download>Descargar respaldo</a></div></div>
+        <div class="section"><h2>Cuenta</h2></div>
+        <div class="card"><div class="set"><h3>${esc(Store.me.name)}</h3><p>Usuario: ${esc(Store.me.username)} · ${Sync.status === 'ok' ? 'todo guardado en el servidor' : Store.pending.length ? U.plural(Store.pending.length, 'cambio sin subir', 'cambios sin subir') : 'sin conexión'}</p><button class="btn block" id="logout">Cerrar sesión</button></div></div>
+        <div class="section"><h2>Datos</h2></div>
+        <div class="card">
+          <div class="set"><h3>Datos de ejemplo</h3><p>Borra todo y carga 2 meses de clases inventadas.</p><button class="btn block" id="demo">Cargar ejemplo</button></div>
+          <div class="set"><h3>Borrar todo</h3><p>Deja la app vacía para empezar a usarla de verdad. Se borra para los dos dueños.</p><button class="btn danger block" id="wipe">Borrar todos los datos</button></div>
+        </div>
+        ${isStandalone() ? '' : `<div class="section"><h2>Instalar</h2></div><div class="card"><div class="set">${isIOS
+          ? '<ol class="how"><li>Ábrela en Safari</li><li>Toca Compartir</li><li>Elige “Agregar a inicio”</li></ol>'
+          : '<ol class="how"><li>Ábrela en Chrome</li><li>Toca ⋮</li><li>Elige “Instalar app”</li></ol>'}</div></div>`}
+        <p class="small" style="text-align:center;color:var(--muted);margin:22px 0">Ritmo · versión ${esc(self.APP_VERSION)}<br>Tus datos se guardan en el servidor y en este celular.</p>
+      </div>`;
+    const set = (k, v) => Store.act('settings', { [k]: v });
+    app.querySelector('.wrap').addEventListener('click', (e) => {
+      const b = e.target.closest('[data-step]');
+      if (!b) return;
+      const d = +b.dataset.d;
+      if (b.dataset.step === 'pc') set('priceClass', Math.max(5, st.priceClass + d * 5));
+      if (b.dataset.step === 'pp') set('pricePack', Math.max(5, st.pricePack + d * 5));
+      if (b.dataset.step === 'pn') set('packClasses', Math.max(2, Math.min(20, st.packClasses + d)));
+      if (b.dataset.step === 'ad') set('archiveDays', Math.max(7, Math.min(120, st.archiveDays + d)));
+    });
+    $('#excel').onclick = () => exportReport();
+    $('#logout').onclick = async () => {
+      const n = Store.pending.length;
+      if (!(await confirmBox('¿Cerrar sesión?', n ? `<p><b>Ojo:</b> hay ${U.plural(n, 'cambio', 'cambios')} que no se ha subido al servidor y se perderían. Mejor espera a tener internet.</p>` : '<p>Para volver a entrar necesitarás tu usuario y contraseña.</p>', 'Cerrar sesión', !!n))) return;
+      await Sync.logout();
+      render();
+    };
+    $('#demo').onclick = () => loadDemo(true);
+    $('#wipe').onclick = async () => {
+      if (!(await confirmBox('¿Borrar todo?', '<p>Se borrarán alumnas, asistencias, saldo, instructores, inventario y gastos <b>del servidor</b>, para los dos dueños. El servidor guarda un respaldo antes de borrar.</p>', 'Borrar todo', true))) return;
+      try {
+        await Sync.reset();
+        await Sync.now();
+        localStorage.setItem('ritmo.welcomed', '1');
+        toast('Listo, app vacía');
+        go('hoy');
+      } catch (e) { info('No se pudo borrar', `<p>${e.status ? esc(e.message) : 'Para esto se necesita internet.'}</p>`); }
+    };
+  }
+
+  // ================= Instalación y actualizaciones =================
+  let installEvent = null;
+  window.addEventListener('beforeinstallprompt', (e) => { e.preventDefault(); installEvent = e; if (tab === 'hoy' && Store.me) drawBanners(); });
+
+  // updateViaCache 'none': siempre pregunta si hay versión nueva. Cuando llega, se recarga sola (salvo a la mitad de algo).
+  let swReg = null, hadController = !!(navigator.serviceWorker && navigator.serviceWorker.controller), pendingReload = false;
+  const safeReload = () => { if (busy()) { pendingReload = true; return; } location.reload(); };
+  if ('serviceWorker' in navigator) {
+    navigator.serviceWorker.addEventListener('controllerchange', () => { if (hadController) safeReload(); hadController = true; });
+    document.addEventListener('visibilitychange', () => {
+      if (document.visibilityState !== 'visible') return;
+      if (pendingReload) return safeReload();
+      if (swReg) swReg.update().catch(() => {});
+    });
+    setInterval(() => { if (pendingReload) safeReload(); }, 5000);
+    window.addEventListener('load', () => navigator.serviceWorker.register('sw.js', { updateViaCache: 'none' }).then((r) => { swReg = r; }).catch(() => {}));
+  }
+
+  let syncStarted = false;
+  const startSyncOnce = () => { if (!syncStarted) { syncStarted = true; Sync.start(); } };
+
+  // ================= Arranque =================
+  tab = location.hash.replace(/^#\/?/, '') || 'hoy';
+  Store.load().then(() => {
+    if (Store.me) startSyncOnce();
+    render();
+    drawNet();
+  });
+})();

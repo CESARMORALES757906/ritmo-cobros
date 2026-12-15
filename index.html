@@ -2,31 +2,18 @@
 <html lang="es">
 <head>
   <meta charset="utf-8">
-  <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
-  <title>Ritmo · Cobros de clase</title>
-  <meta name="description" content="Cobra tus clases en 2 toques y lleva tus cuentas. Funciona sin internet.">
-  <meta name="theme-color" content="#a21caf">
-  <meta name="mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-capable" content="yes">
-  <meta name="apple-mobile-web-app-status-bar-style" content="default">
-  <meta name="apple-mobile-web-app-title" content="Ritmo">
-  <link rel="manifest" href="manifest.webmanifest">
-  <link rel="icon" href="icons/icon.svg" type="image/svg+xml">
-  <link rel="apple-touch-icon" href="icons/apple-touch-icon.png">
-  <link rel="stylesheet" href="css/app.css">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Ritmo se mudó</title>
+  <meta http-equiv="refresh" content="3; url=https://ritmo.cesarn8n.duckdns.org/">
+  <style>body{margin:0;min-height:100vh;display:grid;place-items:center;font:18px system-ui,sans-serif;background:linear-gradient(135deg,#a21caf,#db2777 55%,#f97316);color:#fff;text-align:center;padding:24px}a{color:#fff;font-weight:700}</style>
 </head>
 <body>
-  <main id="app"></main>
-  <div id="toast" role="status"></div>
-  <noscript>Esta app necesita JavaScript.</noscript>
-  <script src="js/config.js"></script>
-  <script src="vendor/exceljs.min.js" defer></script>
-  <script src="js/util.js"></script>
-  <script src="js/store.js"></script>
-  <script src="js/seed.js"></script>
-  <script src="js/reports.js"></script>
-  <script src="js/charts.js"></script>
-  <script src="js/excel.js"></script>
-  <script src="js/app.js"></script>
+  <div><h1>Ritmo se mudó</h1><p>Ahora vive en<br><a href="https://ritmo.cesarn8n.duckdns.org/">ritmo.cesarn8n.duckdns.org</a></p><p>Te llevamos en un momento…</p></div>
+  <script>
+    // Quita la versión vieja guardada en el celular (la que funcionaba solo en el cel)
+    if ('serviceWorker' in navigator) navigator.serviceWorker.getRegistrations().then((rs) => rs.forEach((r) => r.unregister()));
+    if (window.caches) caches.keys().then((ks) => ks.filter((k) => k.startsWith('ritmo-')).forEach((k) => caches.delete(k)));
+    setTimeout(() => { location.replace('https://ritmo.cesarn8n.duckdns.org/'); }, 1500);
+  </script>
 </body>
 </html>

@@ -34,9 +34,9 @@ function icon(size, file) {
     }
   }
   const ih = Buffer.alloc(13); ih.writeUInt32BE(size, 0); ih.writeUInt32BE(size, 4); ih[8] = 8; ih[9] = 2;
-  fs.writeFileSync(path.join(__dirname, '..', 'icons', file), Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ih), chunk('IDAT', zlib.deflateSync(raw, { level: 9 })), chunk('IEND', Buffer.alloc(0))]));
+  fs.writeFileSync(path.join(__dirname, '..', 'public', 'icons', file), Buffer.concat([Buffer.from([137, 80, 78, 71, 13, 10, 26, 10]), chunk('IHDR', ih), chunk('IDAT', zlib.deflateSync(raw, { level: 9 })), chunk('IEND', Buffer.alloc(0))]));
 }
 icon(192, 'icon-192.png'); icon(512, 'icon-512.png'); icon(180, 'apple-touch-icon.png');
-fs.writeFileSync(path.join(__dirname, '..', 'icons', 'icon.svg'),
+fs.writeFileSync(path.join(__dirname, '..', 'public', 'icons', 'icon.svg'),
   `<svg xmlns="http://www.w3.org/2000/svg" viewBox="-20 -20 88 88"><defs><linearGradient id="g" x1="0" y1="0" x2="1" y2="1"><stop offset="0" stop-color="#a21caf"/><stop offset=".55" stop-color="#db2777"/><stop offset="1" stop-color="#f97316"/></linearGradient></defs><rect x="-20" y="-20" width="88" height="88" rx="20" fill="url(#g)"/><g fill="#fff">${BARS.map(([x, y, h]) => `<rect x="${x}" y="${y}" width="5" height="${h}" rx="2.5"/>`).join('')}</g></svg>`);
 console.log('ok');

@@ -1,7 +1,7 @@
 {
-  "name": "Ritmo · Cobros de clase",
+  "name": "Ritmo · Tu estudio",
   "short_name": "Ritmo",
-  "description": "Cobra tus clases en 2 toques y lleva tus cuentas. Funciona sin internet.",
+  "description": "Asistencia, saldo de clases, instructores e inventario de tu estudio.",
   "lang": "es",
   "start_url": "./",
   "scope": "./",
