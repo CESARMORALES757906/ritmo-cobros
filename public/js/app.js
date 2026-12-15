@@ -159,7 +159,16 @@
   function go(t) { tab = t; history.replaceState(null, '', '#/' + t); render(); window.scrollTo(0, 0); }
   window.addEventListener('hashchange', () => { tab = location.hash.replace(/^#\/?/, '') || 'hoy'; render(); });
 
+  // Si algo falla al dibujar, se muestra un aviso (no una pantalla en blanco) y se busca versión nueva
   function render() {
+    try { renderInner(); } catch (e) {
+      console.error(e);
+      app.innerHTML = `<div class="wrap" style="padding-top:40px"><div class="card empty"><div class="art">${ICON.wave}</div><b>Algo falló al mostrar esta pantalla</b>Tus datos están a salvo. Toca recargar; si sigue, avísale a quien te instaló la app.<br><br><button class="btn primary" id="rl">Recargar</button></div></div>`;
+      const b = document.getElementById('rl'); if (b) b.onclick = () => location.reload();
+      if (typeof swReg !== 'undefined' && swReg) swReg.update().catch(() => {});
+    }
+  }
+  function renderInner() {
     if (!Store.me) return viewLogin();
     const welcome = !Store.totalOps && !Store.pending.length && localStorage.getItem('ritmo.welcomed') !== '1';
     document.body.classList.toggle('welcome-on', welcome);

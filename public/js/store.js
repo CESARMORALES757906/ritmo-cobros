@@ -112,17 +112,34 @@ const Store = (() => {
   const changed = () => { version++; memo.clear(); listeners.forEach((f) => { try { f(); } catch (e) { console.error(e); } }); };
   const rebuild = () => { view = applyAll(clone(base), pending); };
 
+  // La copia guardada en el celular puede venir de una versión anterior: se pone al día aquí.
+  // SCHEMA 3 = ventas con alumna/pagado y pagos con items/parts (0.3).
+  const SCHEMA = 3;
+  function upgrade(st) {
+    const arr = (k) => (Array.isArray(st[k]) ? st[k] : (st[k] = []));
+    arr('pays').forEach((p) => {
+      if (!Array.isArray(p.items)) p.items = Array.isArray(p.atts) ? p.atts.slice() : [];
+      if (!Array.isArray(p.parts)) p.parts = [{ cat: 'clases', amount: +p.amount || 0 }];
+    });
+    arr('sales').forEach((s) => { if (s.sid === undefined) s.sid = null; if (s.paid === undefined) s.paid = true; });
+    arr('buys').forEach((b) => { if (!Array.isArray(b.cover)) b.cover = []; });
+    ['students', 'atts', 'insts', 'slots', 'items', 'stock', 'exps'].forEach(arr);
+    if (!st.meta) st.meta = { demo: false };
+    if (!Number.isFinite(st.n)) st.n = 0;
+    return st;
+  }
+
   async function load() {
     try {
       const [b, p, m] = await Promise.all([IDB.get('base'), IDB.get('pending'), IDB.get('me')]);
-      if (b && b.state) { base = { ...blank(), ...b.state, settings: { ...SETTINGS, ...(b.state.settings || {}) } }; cursor = b.cursor || 0; epoch = b.epoch || null; }
+      if (b && b.state) { base = upgrade({ ...blank(), ...b.state, settings: { ...SETTINGS, ...(b.state.settings || {}) } }); cursor = b.cursor || 0; epoch = b.epoch || null; if (b.schema !== SCHEMA) saveBase(); }
       pending = Array.isArray(p) ? p : [];
       me = m || null;
     } catch (e) { console.error('No se pudo leer el celular', e); }
     rebuild();
     version++;
   }
-  const saveBase = () => IDB.set('base', { state: base, cursor, epoch }).catch((e) => console.error(e));
+  function saveBase() { return IDB.set('base', { state: base, cursor, epoch, schema: SCHEMA }).catch((e) => console.error(e)); }
   const savePending = () => IDB.set('pending', pending).catch((e) => console.error(e));
 
   const uid = () => Math.random().toString(36).slice(2, 10) + Date.now().toString(36).slice(-5);
@@ -221,7 +238,7 @@ const Store = (() => {
           else l.owed.set(r.id, { id: r.id, kind: 'producto', cat: r.cat, date: r.date, time: r.time, att: null, sale: r, units: 0, amount: r.amount });
         } else {
           l.paid += r.amount; l.pays.push(r);
-          for (const id of r.items) l.owed.delete(id);
+          for (const id of r.items || r.atts || []) l.owed.delete(id);
         }
       }
       return L;
