@@ -418,7 +418,8 @@
     const date = U.key(), time = U.time();
     const daySlots = Store.slotsOfDay(date);
     let slot = (Store.slotFor(date, time) || {}).id || null;
-    let units = 1, pay = 'despues', cls = withClass, picking = !withClass && !item;
+    const units = 1; // cada vez que se anota es una clase (si toma otra, se anota otra vez)
+    let pay = 'despues', cls = withClass, picking = !withClass && !item;
     const cart = new Map(item ? [[item, 1]] : []);
     const already = s ? Store.attsOn(date).filter((a) => a.sid === s.id) : [];
     const items = () => S().items.filter((i) => i.active).sort((a, b) => a.cat.localeCompare(b.cat) || a.name.localeCompare(b.name));
@@ -453,8 +454,6 @@
         <div id="clswrap">
           <div class="lbl2">Clase</div>
           <div class="chipsel" id="slots">${daySlots.map((sl) => `<button type="button" data-slot="${sl.id}">${esc(slotLabel(sl))}</button>`).join('')}<button type="button" data-slot="">Sin clase asignada</button></div>
-          <div class="lbl2">Clases que toma</div>
-          ${stepper('units', units)}
         </div>
         <div class="lbl2">Bebidas y productos</div>
         <div id="cart"></div>
@@ -489,7 +488,6 @@
           $('#clswrap', w).hidden = !cls;
           $('#clsub', w).textContent = cls ? (already.length ? `Ya vino hoy (${hm12(already[0].time)}); esto anota otra` : 'Se anota su asistencia') : 'Solo compra productos';
           $$('#slots [data-slot]', w).forEach((b) => b.classList.toggle('on', (b.dataset.slot || null) === slot));
-          $('#units', w).textContent = units;
           $('#cart', w).innerHTML = cart.size ? `<ul class="cart">${[...cart].map(([id, q]) => { const x = Store.item(id); return `<li><span class="cn">${esc(x.name)}<small>${money(x.price)} c/u</small></span><span class="cq"><button type="button" class="icon-btn" data-cq="${id}" data-d="-1">−</button><b>${q}</b><button type="button" class="icon-btn" data-cq="${id}" data-d="1">+</button></span><b class="ct">${money(x.price * q)}</b></li>`; }).join('')}</ul>` : '';
           $('#pickbtn', w).hidden = picking;
           $('#pick', w).innerHTML = picking ? ['bebidas', 'productos'].map((c) => { const l = items().filter((i) => i.cat === c); return l.length ? `<div class="pickcat">${c === 'bebidas' ? 'Bebidas' : 'Productos'}</div><div class="chipsel">${l.map((i) => { const left = Store.stockOf(i.id) - (cart.get(i.id) || 0); return `<button type="button" data-add="${i.id}" ${left <= 0 ? 'disabled' : ''}>${esc(i.name)} · ${money(i.price)}${left <= 0 ? ' · agotado' : ''}</button>`; }).join('')}</div>` : ''; }).join('') || '<p class="hint">No hay productos en el inventario.</p>' : '';
@@ -507,7 +505,6 @@
         $('#pay', w).onclick = (e) => { const b = e.target.closest('[data-p]'); if (b) { pay = b.dataset.p; sync(); } };
         $('#pickbtn', w).onclick = () => { picking = true; sync(); };
         w.addEventListener('click', (e) => {
-          const u = e.target.closest('[data-step="units"]'); if (u) { units = Math.max(1, Math.min(4, units + +u.dataset.d)); sync(); return; }
           const add = e.target.closest('[data-add]'); if (add) { cart.set(add.dataset.add, (cart.get(add.dataset.add) || 0) + 1); picking = false; sync(); return; }
           const cq = e.target.closest('[data-cq]');
           if (cq) {
@@ -576,7 +573,7 @@
     const act = await modal({
       html: `<div class="charge-head">${avatar(s.name, 'big')}<div><b>${esc(s.name)}</b><small>${U.longDate(a.date)} · ${hm12(a.time)}</small></div></div>
         <div class="kv"><span>Clase</span><b>${esc(attClass(a))}</b></div>
-        <div class="kv"><span>Clases que tomó</span><b>${a.units}</b></div>
+        ${a.units > 1 ? `<div class="kv"><span>Clases que tomó</span><b>${a.units}</b></div>` : ''}
         <div class="kv"><span>Estado</span><b class="${x.cls === 'err' ? 'errt' : 'okt'}">${x.cls === 'err' ? 'Debe ' + x.txt : x.txt + ' · ' + esc(x.sub)}</b></div>
         <div class="kv"><span>Saldo actual</span><b>${clases(st.credit)}</b></div>
         ${a.by ? `<div class="kv"><span>Anotó</span><b>${esc(a.by)}</b></div>` : ''}`,
