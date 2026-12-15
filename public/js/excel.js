@@ -1,4 +1,4 @@
-// Excel de finanzas con formato (ExcelJS): resumen por mes, semanas, días, gastos, movimientos y por cobrar.
+// Excel de finanzas con formato (ExcelJS): resumen por mes, semanas, días, instructores, inventario, por cobrar, saldos, gastos y movimientos.
 const Excel = (() => {
   const C = {
     plum: 'FF701A75', fuchsia: 'FFA21CAF', orange: 'FFF97316', pink: 'FFFDF2FB', pink2: 'FFFAE8FF',
@@ -93,7 +93,6 @@ const Excel = (() => {
 
   const sname = (sid) => (Store.student(sid) || { name: '—' }).name;
   const iname = (iid) => (iid ? (Store.inst(iid) || { name: '—' }).name : 'Sin instructor');
-  const mlabel = (m) => (m === 'efectivo' ? 'Efectivo' : 'Transferencia');
   const section = (ws, row, text) => { const c = ws.getCell(row, 1); c.value = text; c.font = { size: 13, bold: true, color: { argb: C.plum } }; };
 
   async function build(st = Store.state) {
@@ -136,7 +135,7 @@ const Excel = (() => {
       months.push([U.monthName(m), s.sessions, s.visits, s.classesIncome, s.drinksIncome, s.productsIncome, s.income, s.expenses, s.profit, s.income ? s.profit / s.income : 0]);
     }
     const tot = (i) => months.reduce((a, r) => a + r[i], 0);
-    const mEnd = table(ws, 9, [
+    table(ws, 9, [
       { h: 'Mes' }, { h: 'Clases dadas', num: 1, fmt: '0' }, { h: 'Asistencias', num: 1, fmt: '#,##0' },
       { h: 'Clases y semanas', num: 1, fmt: MONEY }, { h: 'Bebidas', num: 1, fmt: MONEY }, { h: 'Productos', num: 1, fmt: MONEY },
       { h: 'Ingresos', num: 1, fmt: MONEY, bold: 1 }, { h: 'Gastos', num: 1, fmt: MONEY }, { h: 'Ganancia', num: 1, fmt: MONEY, bold: 1, color: profitColor }, { h: 'Margen', num: 1, fmt: '0%' }
@@ -145,45 +144,38 @@ const Excel = (() => {
         9: (f, l) => ({ formula: `IFERROR(I${l + 1}/G${l + 1},0)`, result: tot(6) ? tot(8) / tot(6) : 0 }) },
       bars: [6, 8]
     });
-    const all = Reports.summary(span.start, end, st);
-    const r0 = mEnd + 2;
-    section(ws, r0, 'Cómo te pagan');
-    table(ws, r0 + 1, [{ h: 'Forma de pago' }, { h: 'Monto', num: 1, fmt: MONEY, bold: 1 }, { h: '% del total', num: 1, fmt: '0%' }], [
-      ['Efectivo', all.cash, all.income ? all.cash / all.income : 0],
-      ['Transferencia', all.transfer, all.income ? all.transfer / all.income : 0]
-    ], { totals: { 0: 'label', 1: 'sum', 2: 'sum' }, bars: [1] });
     setup(ws, 0);
     ws.views = [{ showGridLines: false }];
 
     // ---------- 2. Por semana ----------
     const ww = wb.addWorksheet('Por semana', { properties: { tabColor: { argb: C.orange } } });
-    widths(ww, [11, 12, 12, 11, 12, 14, 15, 15, 14, 15]);
+    widths(ww, [11, 12, 12, 11, 12, 15, 15, 15, 14, 15]);
     title(ww, 'Ingresos por semana', sub, 10);
     const weeks = [];
     for (let w = U.weekStart(span.start); w <= end; w = U.addDays(w, 7)) {
       const e = U.addDays(w, 6), s = Reports.summary(w, e, st);
-      weeks.push(['', xDate(w), xDate(e), s.sessions, s.visits, s.cash, s.transfer, s.income, s.expenses, s.profit]);
+      weeks.push(['', xDate(w), xDate(e), s.sessions, s.visits, s.classesIncome, s.drinksIncome + s.productsIncome, s.income, s.expenses, s.profit]);
     }
     weeks.reverse().forEach((r, i, a) => { r[0] = `Semana ${a.length - i}`; });
     table(ww, 4, [
       { h: '' }, { h: 'Del', fmt: DATE }, { h: 'Al', fmt: DATE }, { h: 'Clases dadas', num: 1 }, { h: 'Asistencias', num: 1 },
-      { h: 'Efectivo', num: 1, fmt: MONEY }, { h: 'Transferencia', num: 1, fmt: MONEY }, { h: 'Ingresos', num: 1, fmt: MONEY, bold: 1 },
+      { h: 'Clases y semanas', num: 1, fmt: MONEY }, { h: 'Bebidas y productos', num: 1, fmt: MONEY }, { h: 'Ingresos', num: 1, fmt: MONEY, bold: 1 },
       { h: 'Gastos', num: 1, fmt: MONEY }, { h: 'Ganancia', num: 1, fmt: MONEY, bold: 1, color: profitColor }
     ], weeks, { totals: { 0: 'label', 3: 'sum', 4: 'sum', 5: 'sum', 6: 'sum', 7: 'sum', 8: 'sum', 9: 'sum' }, bars: [7] });
     setup(ww, 4);
 
     // ---------- 3. Por día ----------
     const wd = wb.addWorksheet('Por día', { properties: { tabColor: { argb: C.fuchsia } } });
-    widths(wd, [12, 8, 12, 14, 12, 12, 14, 15, 14]);
-    title(wd, 'Ingresos por día', sub, 9);
+    widths(wd, [12, 8, 12, 14, 12, 12, 15, 14]);
+    title(wd, 'Ingresos por día', sub, 8);
     const days = Reports.daily(span.start, end, st).filter((d) => d.visits || d.income).reverse()
-      .map((d) => { const s = Reports.summary(d.key, d.key, st); return [xDate(d.key), U.weekdayShort(d.key), s.visits, s.classesIncome, s.drinksIncome, s.productsIncome, s.cash, s.income, s.owedInPeriod]; });
+      .map((d) => { const s = Reports.summary(d.key, d.key, st); return [xDate(d.key), U.weekdayShort(d.key), s.visits, s.classesIncome, s.drinksIncome, s.productsIncome, s.income, s.owedInPeriod]; });
     table(wd, 4, [
       { h: 'Fecha', fmt: DATE }, { h: 'Día' }, { h: 'Asistencias', num: 1 }, { h: 'Clases y semanas', num: 1, fmt: MONEY }, { h: 'Bebidas', num: 1, fmt: MONEY },
-      { h: 'Productos', num: 1, fmt: MONEY }, { h: 'Efectivo', num: 1, fmt: MONEY }, { h: 'Ingresos', num: 1, fmt: MONEY, bold: 1 }, { h: 'Sigue sin pagarse', num: 1, fmt: MONEY, color: (v) => (v ? C.red : null) }
-    ], days, { totals: { 0: 'label', 2: 'sum', 3: 'sum', 4: 'sum', 5: 'sum', 6: 'sum', 7: 'sum', 8: 'sum' }, bars: [7] });
+      { h: 'Productos', num: 1, fmt: MONEY }, { h: 'Ingresos', num: 1, fmt: MONEY, bold: 1 }, { h: 'Sigue sin pagarse', num: 1, fmt: MONEY, color: (v) => (v ? C.red : null) }
+    ], days, { totals: { 0: 'label', 2: 'sum', 3: 'sum', 4: 'sum', 5: 'sum', 6: 'sum', 7: 'sum' }, bars: [6] });
     setup(wd, 4);
-    wd.autoFilter = { from: { row: 4, column: 1 }, to: { row: 4 + days.length, column: 9 } };
+    wd.autoFilter = { from: { row: 4, column: 1 }, to: { row: 4 + days.length, column: 8 } };
 
     // ---------- 4. Instructores (asistencias por mes) ----------
     const wi = wb.addWorksheet('Instructores', { properties: { tabColor: { argb: C.plum } } });
@@ -205,31 +197,31 @@ const Excel = (() => {
 
     // ---------- 5. Inventario y ventas ----------
     const wv = wb.addWorksheet('Inventario', { properties: { tabColor: { argb: C.orange } } });
-    widths(wv, [24, 12, 12, 12, 12, 15]);
+    widths(wv, [24, 12, 12, 12, 12, 26, 12, 16]);
     title(wv, 'Inventario', sub, 6);
     const inv = st.items.filter((i) => i.active).sort((a, b) => a.cat.localeCompare(b.cat) || a.name.localeCompare(b.name)).map((i) => {
       const q = Store.stockOf(i.id);
       const sold = st.sales.filter((s) => s.item === i.id).reduce((t, s) => t + s.qty, 0);
       return [i.name, i.cat === 'bebidas' ? 'Bebida' : 'Producto', i.price, q, sold, Math.max(0, q) * i.price];
     });
-    const vEnd = table(wv, 4, [{ h: 'Producto' }, { h: 'Tipo' }, { h: 'Precio', num: 1, fmt: MONEY }, { h: 'Quedan', num: 1, color: (v) => (v <= 0 ? C.red : v <= 3 ? C.orange : null), bold: 1 }, { h: 'Vendidas', num: 1 }, { h: 'Valor en existencia', num: 1, fmt: MONEY }],
+    const vEnd = table(wv, 4, [{ h: 'Producto' }, { h: 'Tipo' }, { h: 'Precio', num: 1, fmt: MONEY }, { h: 'Quedan', num: 1, color: (v) => (v <= 0 ? C.red : v <= P.lowStock ? C.orange : null), bold: 1 }, { h: 'Vendidas', num: 1 }, { h: 'Valor en existencia', num: 1, fmt: MONEY }],
       inv.length ? inv : [['Sin productos', '', null, null, null, null]], { totals: inv.length ? { 0: 'label', 3: 'sum', 4: 'sum', 5: 'sum' } : {} });
     section(wv, vEnd + 2, 'Ventas');
-    const sales = st.sales.slice().sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time)).map((s) => [xDate(s.date), s.time, s.name, s.qty, s.amount, mlabel(s.method), s.by || '']);
-    table(wv, vEnd + 3, [{ h: 'Fecha', fmt: DATE }, { h: 'Hora' }, { h: 'Producto' }, { h: 'Piezas', num: 1 }, { h: 'Monto', num: 1, fmt: MONEY, bold: 1 }, { h: 'Forma de pago' }, { h: 'Vendió' }],
-      sales.length ? sales : [['Sin ventas', '', '', null, null, '', '']], { totals: sales.length ? { 0: 'label', 3: 'sum', 4: 'sum' } : {} });
+    const sales = st.sales.slice().sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time)).map((s) => [xDate(s.date), s.time, s.name, s.qty, s.amount, s.sid ? sname(s.sid) : '', s.paid ? 'Pagado' : 'A deber', s.by || '']);
+    table(wv, vEnd + 3, [{ h: 'Fecha', fmt: DATE }, { h: 'Hora' }, { h: 'Producto' }, { h: 'Piezas', num: 1 }, { h: 'Monto', num: 1, fmt: MONEY, bold: 1 }, { h: 'Alumna' }, { h: 'Estado', color: (v) => (v === 'A deber' ? C.red : null) }, { h: 'Vendió' }],
+      sales.length ? sales : [['Sin ventas', '', '', null, null, '', '', '']], { totals: sales.length ? { 0: 'label', 3: 'sum', 4: 'sum' } : {} });
     setup(wv, 0);
     wv.views = [{ showGridLines: false }];
 
     // ---------- 6. Por cobrar (desglose) ----------
     const wc = wb.addWorksheet('Por cobrar', { properties: { tabColor: { argb: 'FFDC2626' } } });
-    widths(wc, [28, 12, 22, 9, 12, 12, 12]);
-    title(wc, 'Por cobrar · desglose', sub, 7);
+    widths(wc, [28, 12, 30, 12, 12, 12]);
+    title(wc, 'Por cobrar · desglose', sub, 6);
     const owed = [];
-    st.students.forEach((s) => Store.stats(s.id, today).owedList.forEach((o) => owed.push([s.name, xDate(o.att.date), `${o.att.time} · ${iname(o.att.iid)}`, o.units, o.amount, o.att.date === today ? 'De hoy' : 'De antes', U.diffDays(o.att.date, today)])));
+    st.students.forEach((s) => Store.stats(s.id, today).owedList.forEach((o) => owed.push([s.name, xDate(o.date), o.kind === 'clase' ? `Clase ${o.att.time} · ${iname(o.att.iid)}${o.units > 1 ? ` (${o.units} clases)` : ''}` : `${o.sale.name}${o.sale.qty > 1 ? ' × ' + o.sale.qty : ''}`, o.amount, o.date === today ? 'De hoy' : 'De antes', U.diffDays(o.date, today)])));
     owed.sort((a, b) => a[0].localeCompare(b[0]) || a[1] - b[1]);
-    table(wc, 4, [{ h: 'Alumna' }, { h: 'Clase del', fmt: DATE }, { h: 'Clase' }, { h: 'Clases', num: 1 }, { h: 'Monto', num: 1, fmt: MONEY, bold: 1, color: () => C.red }, { h: 'Tipo', color: (v) => (v === 'De hoy' ? C.orange : null) }, { h: 'Días sin pagar', num: 1 }],
-      owed.length ? owed : [['Nadie debe', null, '', null, null, '', null]], { totals: owed.length ? { 0: 'label', 3: 'sum', 4: 'sum' } : {} });
+    table(wc, 4, [{ h: 'Alumna' }, { h: 'Fecha', fmt: DATE }, { h: 'Qué debe' }, { h: 'Monto', num: 1, fmt: MONEY, bold: 1, color: () => C.red }, { h: 'Tipo', color: (v) => (v === 'De hoy' ? C.orange : null) }, { h: 'Días sin pagar', num: 1 }],
+      owed.length ? owed : [['Nadie debe', null, '', null, '', null]], { totals: owed.length ? { 0: 'label', 3: 'sum' } : {} });
     setup(wc, 4);
 
     // ---------- 7. Saldos ----------
@@ -253,19 +245,19 @@ const Excel = (() => {
 
     // ---------- 9. Movimientos ----------
     const wm = wb.addWorksheet('Movimientos');
-    widths(wm, [12, 8, 16, 28, 15, 13, 13, 16]);
-    title(wm, 'Todos los movimientos de dinero', sub, 8);
+    widths(wm, [12, 8, 18, 30, 13, 13, 16]);
+    title(wm, 'Todos los movimientos de dinero', sub, 7);
     const inc = Reports.incomeList(span.start, end, st);
     const mov = [
-      ...inc.map((x) => ({ d: x.date, t: x.time, row: [xDate(x.date), x.time, x.sid ? (x.sub === 'Pago de deuda' ? 'Pago de deuda' : 'Compra de ' + x.sub.toLowerCase()) : 'Venta', x.sid ? sname(x.sid) : x.sub + (x.qty > 1 ? ` × ${x.qty}` : ''), mlabel(x.method), x.amount, null, x.by || ''] })),
-      ...st.exps.map((e) => ({ d: e.date, t: '', row: [xDate(e.date), '', 'Gasto', e.concept, '', null, e.amount, e.by || ''] }))
+      ...inc.map((x) => ({ d: x.date, t: x.time, row: [xDate(x.date), x.time, x.sub === 'Pago de deuda' ? 'Pago de deuda' : x.kind === 'clases' ? 'Compra de ' + x.sub.toLowerCase() : 'Venta', (x.sid ? sname(x.sid) : '') + (x.kind !== 'clases' && x.sub !== 'Pago de deuda' ? `${x.sid ? ' · ' : ''}${x.sub}${x.qty > 1 ? ` × ${x.qty}` : ''}` : ''), x.amount, null, x.by || ''] })),
+      ...st.exps.map((e) => ({ d: e.date, t: '', row: [xDate(e.date), '', 'Gasto', e.concept, null, e.amount, e.by || ''] }))
     ].sort((a, b) => (b.d + b.t).localeCompare(a.d + a.t)).map((x) => x.row);
     table(wm, 4, [
-      { h: 'Fecha', fmt: DATE }, { h: 'Hora' }, { h: 'Tipo' }, { h: 'Alumna / concepto' }, { h: 'Forma de pago' },
+      { h: 'Fecha', fmt: DATE }, { h: 'Hora' }, { h: 'Tipo' }, { h: 'Alumna / concepto' },
       { h: 'Entrada', num: 1, fmt: MONEY, color: () => C.green }, { h: 'Salida', num: 1, fmt: MONEY, color: () => C.red }, { h: 'Registró' }
-    ], mov, { totals: { 0: 'label', 5: 'sum', 6: 'sum' } });
+    ], mov, { totals: { 0: 'label', 4: 'sum', 5: 'sum' } });
     setup(wm, 4);
-    wm.autoFilter = { from: { row: 4, column: 1 }, to: { row: 4 + mov.length, column: 8 } };
+    wm.autoFilter = { from: { row: 4, column: 1 }, to: { row: 4 + mov.length, column: 7 } };
 
     const buf = await wb.xlsx.writeBuffer();
     return new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });

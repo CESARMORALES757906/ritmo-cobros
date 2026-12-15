@@ -376,3 +376,32 @@ body:has(#net.show) .top { padding-top: 14px; }
 .row.static { cursor: default; }
 a.btn { text-decoration: none; color: inherit; }
 .stepper output { color: var(--ink); }
+
+/* ---------- v0.3: compras de productos ---------- */
+.sugg .srow { display: flex; align-items: center; border-bottom: 1px solid var(--line); }
+.sugg .srow:last-child { border-bottom: 0; }
+.sugg .srow > button:first-child { flex: 1; min-width: 0; border-bottom: 0; }
+.sugg .srow .buy { all: unset; box-sizing: border-box; flex: none; margin-right: 10px; padding: 8px 12px; border-radius: 12px; background: var(--brand-soft); color: var(--brand-d); font-weight: 750; font-size: 14px; cursor: pointer; }
+.sugg .srow .buy:active { background: #f5d0fe; }
+.addprod { margin-top: 2px; border-style: dashed; color: var(--brand-d); }
+.cart { list-style: none; margin: 0 0 8px; padding: 0; border: 1px solid var(--line); border-radius: 14px; overflow: hidden; }
+.cart li { display: flex; align-items: center; gap: 10px; padding: 8px 10px; border-bottom: 1px solid var(--line); color: var(--ink); }
+.cart li:last-child { border-bottom: 0; }
+.cart .cn { flex: 1; min-width: 0; font-weight: 650; }
+.cart .cn small { display: block; color: var(--muted); font-weight: 500; font-size: 12px; }
+.cart .cq { display: flex; align-items: center; gap: 6px; }
+.cart .cq .icon-btn { width: 34px; height: 34px; border: 1px solid var(--line); border-radius: 10px; font-size: 18px; }
+.cart .cq b { min-width: 18px; text-align: center; }
+.cart .ct { min-width: 56px; text-align: right; }
+.pickcat { font-size: 12px; font-weight: 750; color: var(--muted); margin: 10px 2px 6px; text-transform: uppercase; letter-spacing: .04em; }
+.chipsel button:disabled { opacity: .45; }
+.surtir ul { list-style: none; margin: 0; padding: 0; }
+.surtir li { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid var(--line); font-size: 15px; cursor: pointer; }
+.surtir li:last-child { border-bottom: 0; }
+.search.inmodal { margin-top: 6px; }
+.search.inmodal input { box-shadow: none; border: 1.5px solid #e2d8e6; height: 52px; }
+.search.inmodal svg { top: 15px; }
+.pres { margin-top: 8px; display: grid; }
+.pres button { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 8px 4px; min-height: 56px; border-bottom: 1px solid var(--line); cursor: pointer; color: var(--ink); }
+.pres .av.new { background: var(--grad); }
+.pres .av svg { width: 20px; height: 20px; }

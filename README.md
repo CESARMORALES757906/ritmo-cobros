@@ -6,6 +6,8 @@ Los datos viven en un servidor (los dos dueños ven lo mismo desde cualquier lad
 guarda los cambios en el celular y los sube cuando vuelve la conexión.
 
 - Precios editables en Ajustes: clase suelta ($30) y semana (5 clases por $130). El saldo no caduca y se gasta como quieran.
+- Al buscar a la alumna se anota su clase y lo que compre (bebidas, ropa) en la misma hoja: paga ahora o después, todo junto. "Comprar" = solo productos.
+- El dinero se maneja como un solo total (sin efectivo/transferencia), por petición del cliente.
 - Si una alumna viene sin saldo queda debiendo; aparece en "Cobrar al final de la clase".
 - Instructores: horario semanal y cuántas alumnas tuvo cada uno (día/semana/mes).
 - Inventario: bebidas y productos (nombre, precio, cantidad), entradas de mercancía y ventas que suman a los reportes.

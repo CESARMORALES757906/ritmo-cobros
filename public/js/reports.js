@@ -21,9 +21,11 @@ const Reports = (() => {
   // Todo el dinero que entró, como una sola lista de movimientos
   function incomeList(start, end, st = Store.state) {
     const out = [];
-    st.buys.forEach((b) => inR(b.date, start, end) && out.push({ kind: 'clases', sub: b.kind === 'semana' ? 'Semana' : 'Clase', ref: b, sid: b.sid, date: b.date, time: b.time, amount: b.amount, method: b.method, by: b.by }));
-    st.pays.forEach((p) => inR(p.date, start, end) && out.push({ kind: 'clases', sub: 'Pago de deuda', ref: p, sid: p.sid, date: p.date, time: p.time, amount: p.amount, method: p.method, by: p.by }));
-    st.sales.forEach((s) => inR(s.date, start, end) && out.push({ kind: s.cat, sub: s.name, ref: s, date: s.date, time: s.time, amount: s.amount, method: s.method, by: s.by, qty: s.qty }));
+    st.buys.forEach((b) => inR(b.date, start, end) && out.push({ kind: 'clases', sub: b.kind === 'semana' ? 'Semana' : (b.classes > 1 ? b.classes + ' clases' : 'Clase'), ref: b, sid: b.sid, date: b.date, time: b.time, amount: b.amount, by: b.by }));
+    // un pago de deuda puede ser de clases y de productos: se reparte en su categoría
+    st.pays.forEach((p) => { if (inR(p.date, start, end)) p.parts.forEach((x) => x.amount && out.push({ kind: x.cat, sub: 'Pago de deuda', ref: p, sid: p.sid, date: p.date, time: p.time, amount: x.amount, by: p.by })); });
+    // las ventas cuentan cuando se pagan (si quedó a deber, cuenta hasta el pago)
+    st.sales.forEach((s) => s.paid && inR(s.date, start, end) && out.push({ kind: s.cat, sub: s.name, ref: s, sid: s.sid, date: s.date, time: s.time, amount: s.amount, by: s.by, qty: s.qty }));
     return out.sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
   }
 
@@ -32,12 +34,11 @@ const Reports = (() => {
     const visits = st.atts.filter((a) => inR(a.date, start, end));
     const exp = st.exps.filter((e) => inR(e.date, start, end));
     const income = sum(inc);
-    const cash = sum(inc.filter((x) => x.method === 'efectivo'));
     const expenses = sum(exp);
     const sessions = new Set(visits.map((a) => a.date + '|' + (a.slot || ''))).size;
     const classDays = new Set(visits.map((a) => a.date)).size;
     return {
-      income, cash, transfer: income - cash, expenses, profit: income - expenses,
+      income, expenses, profit: income - expenses,
       classesIncome: sum(inc.filter((x) => x.kind === 'clases')),
       drinksIncome: sum(inc.filter((x) => x.kind === 'bebidas')),
       productsIncome: sum(inc.filter((x) => x.kind === 'productos')),
@@ -56,7 +57,7 @@ const Reports = (() => {
   // Deuda pendiente hoy de clases tomadas dentro del rango
   function owedIn(start, end) {
     let t = 0;
-    Store.state.students.forEach((s) => Store.stats(s.id).owedList.forEach((o) => { if (inR(o.att.date, start, end)) t += o.amount; }));
+    Store.state.students.forEach((s) => Store.stats(s.id).owedList.forEach((o) => { if (inR(o.date, start, end)) t += o.amount; }));
     return t;
   }
 

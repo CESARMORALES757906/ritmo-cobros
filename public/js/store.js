@@ -3,19 +3,19 @@
 // El estado se arma repasando las operaciones en orden: primero las que ya confirmó el servidor (base)
 // y encima las que todavía no se suben (pendientes). Así la app funciona igual con o sin internet.
 const Store = (() => {
-  const SETTINGS = { priceClass: 30, pricePack: 130, packClasses: 5, archiveDays: 30 };
+  const SETTINGS = { priceClass: 30, pricePack: 130, packClasses: 5, archiveDays: 30, lowStock: 3 };
   const blank = () => ({
     settings: { ...SETTINGS },
     meta: { demo: false },
     students: [],   // { id, name, created }
     atts: [],       // asistencias { id, sid, date, time, slot, iid, units, price, by, n }
     buys: [],       // saldo comprado { id, sid, date, time, kind: 'clase'|'semana', classes, amount, method, cover: [attId], by, n }
-    pays: [],       // pagos de deuda { id, sid, date, time, amount, method, atts: [attId], by, n }
+    pays: [],       // pagos de deuda { id, sid, date, time, amount, items: [attId|saleId], parts: [{ cat, amount }], by, n }
     insts: [],      // instructores { id, name, active }
     slots: [],      // horario { id, day (0=dom..6=sáb), start 'HH:MM', end 'HH:MM', iid }
     items: [],      // inventario { id, cat: 'bebidas'|'productos', name, price, active }
     stock: [],      // entradas de mercancía { id, item, qty, date, time, by }
-    sales: [],      // ventas { id, item, cat, name, qty, price, amount, method, date, time, by }
+    sales: [],      // ventas { id, item, sid, paid, cat, name, qty, price, amount, date, time, by }
     exps: [],       // gastos { id, date, concept, amount, by }
     n: 0            // contador para saber el orden de las cosas
   });
@@ -48,7 +48,7 @@ const Store = (() => {
         if (!find(st.buys, d.id)) st.buys.push({ id: d.id, sid: d.sid, date: str(d.date, 10), time: str(d.time, 5), kind: d.kind === 'semana' ? 'semana' : 'clase', classes: Math.max(0, num(d.classes)), amount: num(d.amount), method: d.method === 'transferencia' ? 'transferencia' : 'efectivo', cover: Array.isArray(d.cover) ? d.cover : [], by, n: st.n });
         break;
       case 'pay.add':
-        if (!find(st.pays, d.id)) st.pays.push({ id: d.id, sid: d.sid, date: str(d.date, 10), time: str(d.time, 5), amount: num(d.amount), method: d.method === 'transferencia' ? 'transferencia' : 'efectivo', atts: Array.isArray(d.atts) ? d.atts : [], by, n: st.n });
+        if (!find(st.pays, d.id)) st.pays.push({ id: d.id, sid: d.sid, date: str(d.date, 10), time: str(d.time, 5), amount: num(d.amount), items: [...(Array.isArray(d.atts) ? d.atts : []), ...(Array.isArray(d.items) ? d.items : [])], parts: Array.isArray(d.parts) ? d.parts.map((p) => ({ cat: ['bebidas', 'productos'].includes(p.cat) ? p.cat : 'clases', amount: num(p.amount) })) : [{ cat: 'clases', amount: num(d.amount) }], by, n: st.n });
         break;
       case 'inst.add': if (!find(st.insts, d.id)) st.insts.push({ id: d.id, name: str(d.name), active: true }); break;
       case 'inst.edit': { const i = find(st.insts, d.id); if (i) { if (d.name) i.name = str(d.name); if ('active' in d) i.active = !!d.active; } break; }
@@ -69,7 +69,7 @@ const Store = (() => {
         if (find(st.sales, d.id)) break;
         const it = find(st.items, d.item) || {};
         const qty = Math.max(1, num(d.qty));
-        st.sales.push({ id: d.id, item: d.item, cat: it.cat || 'productos', name: it.name || str(d.name), qty, price: num(d.price), amount: num(d.amount), method: d.method === 'transferencia' ? 'transferencia' : 'efectivo', date: str(d.date, 10), time: str(d.time, 5), by, n: st.n });
+        st.sales.push({ id: d.id, item: d.item, sid: d.sid || null, paid: d.paid !== false || !d.sid, cat: it.cat || 'productos', name: it.name || str(d.name), qty, price: num(d.price), amount: num(d.amount), date: str(d.date, 10), time: str(d.time, 5), by, n: st.n });
         break;
       }
       case 'exp.add': if (!find(st.exps, d.id)) st.exps.push({ id: d.id, date: str(d.date, 10), concept: str(d.concept) || 'Gasto', amount: num(d.amount), by, n: st.n }); break;
@@ -191,44 +191,49 @@ const Store = (() => {
   function ledgers() {
     return cached('ledgers', () => {
       const L = new Map();
-      const get = (sid) => { let l = L.get(sid); if (!l) L.set(sid, (l = { credit: 0, owed: new Map(), atts: [], visits: 0, units: 0, last: '', paid: 0, buys: [], pays: [] })); return l; };
+      const get = (sid) => { let l = L.get(sid); if (!l) L.set(sid, (l = { credit: 0, owed: new Map(), atts: [], visits: 0, units: 0, last: '', paid: 0, buys: [], pays: [], sales: [] })); return l; };
       const ev = [];
       view.atts.forEach((a) => ev.push([a.n, 'a', a]));
       view.buys.forEach((b) => ev.push([b.n, 'b', b]));
       view.pays.forEach((p) => ev.push([p.n, 'p', p]));
+      view.sales.forEach((s) => { if (s.sid) ev.push([s.n, 's', s]); });
       ev.sort((x, y) => x[0] - y[0]);
       for (const [, k, r] of ev) {
         const l = get(r.sid);
         if (k === 'a') {
           const use = Math.min(r.units, l.credit);
           l.credit -= use;
-          if (r.units - use > 0) l.owed.set(r.id, { att: r, units: r.units - use, amount: (r.units - use) * r.price });
+          if (r.units - use > 0) l.owed.set(r.id, { id: r.id, kind: 'clase', date: r.date, time: r.time, att: r, sale: null, units: r.units - use, amount: (r.units - use) * r.price });
           l.atts.push(r); l.visits++; l.units += r.units;
           if (r.date > l.last) l.last = r.date;
         } else if (k === 'b') {
           l.credit += r.classes; l.paid += r.amount; l.buys.push(r);
           for (const aid of r.cover) {
             const o = l.owed.get(aid);
-            if (!o) continue;
+            if (!o || o.kind !== 'clase') continue;
             const use = Math.min(o.units, l.credit);
             l.credit -= use; o.units -= use; o.amount = o.units * o.att.price;
             if (o.units <= 0) l.owed.delete(aid);
           }
+        } else if (k === 's') {
+          l.sales.push(r);
+          if (r.paid) l.paid += r.amount;
+          else l.owed.set(r.id, { id: r.id, kind: 'producto', cat: r.cat, date: r.date, time: r.time, att: null, sale: r, units: 0, amount: r.amount });
         } else {
           l.paid += r.amount; l.pays.push(r);
-          for (const aid of r.atts) l.owed.delete(aid);
+          for (const id of r.items) l.owed.delete(id);
         }
       }
       return L;
     });
   }
-  const EMPTY = { credit: 0, owed: new Map(), atts: [], visits: 0, units: 0, last: '', paid: 0, buys: [], pays: [] };
+  const EMPTY = { credit: 0, owed: new Map(), atts: [], visits: 0, units: 0, last: '', paid: 0, buys: [], pays: [], sales: [] };
 
   function stats(sid, today = U.key()) {
     const l = ledgers().get(sid) || EMPTY;
-    const owedList = [...l.owed.values()].sort((a, b) => (a.att.date + a.att.time).localeCompare(b.att.date + b.att.time));
-    const owedToday = owedList.filter((o) => o.att.date === today);
-    const owedBefore = owedList.filter((o) => o.att.date < today);
+    const owedList = [...l.owed.values()].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+    const owedToday = owedList.filter((o) => o.date === today);
+    const owedBefore = owedList.filter((o) => o.date < today);
     const sum = (a) => a.reduce((t, o) => t + o.amount, 0);
     const s = student(sid);
     return {
@@ -236,7 +241,7 @@ const Store = (() => {
       last: l.last || (s ? s.created : ''),
       owedList, owedToday, owedBefore,
       debt: sum(owedList), debtToday: sum(owedToday), debtBefore: sum(owedBefore),
-      atts: l.atts, buys: l.buys, pays: l.pays
+      atts: l.atts, buys: l.buys, pays: l.pays, sales: l.sales
     };
   }
 

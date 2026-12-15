@@ -79,12 +79,6 @@ const Pdf = (() => {
       ['Productos', money(sum.productsIncome), pct(sum.productsIncome)]
     ], { total: ['Total', money(sum.income), sum.income ? '100%' : ''] });
 
-    heading('Cómo te pagan');
-    table([{ h: 'Forma de pago', w: full - 70 }, { h: 'Monto', w: 40, right: 1 }, { h: '%', w: 30, right: 1 }], [
-      ['Efectivo', money(sum.cash), pct(sum.cash)],
-      ['Transferencia', money(sum.transfer), pct(sum.transfer)]
-    ]);
-
     heading('Asistencia');
     table([{ h: 'Asistencias', w: full / 4, right: 1 }, { h: 'Clases dadas', w: full / 4, right: 1 }, { h: 'Promedio por clase', w: full / 4, right: 1 }, { h: 'Alumnas distintas', w: full / 4, right: 1 }],
       [[sum.visits, sum.sessions, sum.sessions ? sum.avgPerClass.toFixed(1) : '0', sum.students]]);
@@ -103,7 +97,7 @@ const Pdf = (() => {
     heading('Inventario');
     const inR = (d) => d >= per.start && d <= per.end;
     const items = st.items.filter((i) => i.active).sort((a, b) => a.cat.localeCompare(b.cat) || a.name.localeCompare(b.name));
-    table([{ h: 'Producto', w: full - 105 }, { h: 'Quedan', w: 35, right: 1, bold: 1, color: (v) => (v <= 0 ? RED : v <= 3 ? OR : null) }, { h: 'Vendidas', w: 35, right: 1 }, { h: 'Vendido', w: 35, right: 1 }],
+    table([{ h: 'Producto', w: full - 105 }, { h: 'Quedan', w: 35, right: 1, bold: 1, color: (v) => (v <= 0 ? RED : v <= st.settings.lowStock ? OR : null) }, { h: 'Vendidas', w: 35, right: 1 }, { h: 'Vendido', w: 35, right: 1 }],
       items.length ? items.map((i) => { const s = st.sales.filter((x) => x.item === i.id && inR(x.date)); return [i.name, Store.stockOf(i.id), s.reduce((t, x) => t + x.qty, 0), money(s.reduce((t, x) => t + x.amount, 0))]; }) : [['Sin productos', '', '', '']]);
 
     heading('Gastos');

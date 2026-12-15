@@ -45,7 +45,6 @@ const Seed = (() => {
       return { id: 's' + (i + 1), name, from, until, freq, packer: r() < 0.55, transfer: r() < 0.3, late: r() < 0.12, credit: 0, added: false, morning: r() < 0.25 };
     });
     const stock = Object.fromEntries(ITEMS.map(([id, , , , q]) => [id, q]));
-    const method = (s) => (s.transfer ? (r() < 0.8 ? 'transferencia' : 'efectivo') : (r() < 0.1 ? 'transferencia' : 'efectivo'));
     const hhmm = (base, plus) => { const m = Store.mins(base) + plus; return `${U.pad(Math.floor(m / 60) % 24)}:${U.pad(m % 60)}`; };
 
     for (let d = start; d <= today; d = U.addDays(d, 1)) {
@@ -71,10 +70,10 @@ const Seed = (() => {
           if (!s.added) { op('student.add', { id: s.id, name: s.name, date: d }, d, t); s.added = true; }
           // compra antes de clase
           if (s.credit <= 0 && s.packer && !(isToday && r() < 0.5)) {
-            op('buy.add', { id: `buy${n}`, sid: s.id, date: d, time: t, kind: 'semana', classes: 5, amount: 130, method: method(s), cover: [] }, d, t);
+            op('buy.add', { id: `buy${n}`, sid: s.id, date: d, time: t, kind: 'semana', classes: 5, amount: 130, cover: [] }, d, t);
             s.credit += 5;
           } else if (s.credit <= 0 && !s.late && !isToday && r() < 0.85) {
-            op('buy.add', { id: `buy${n}`, sid: s.id, date: d, time: t, kind: 'clase', classes: 1, amount: 30, method: method(s), cover: [] }, d, t);
+            op('buy.add', { id: `buy${n}`, sid: s.id, date: d, time: t, kind: 'clase', classes: 1, amount: 30, cover: [] }, d, t);
             s.credit += 1;
           }
           const units = r() < 0.04 && s.credit >= 2 ? 2 : 1;
@@ -86,21 +85,23 @@ const Seed = (() => {
             const recent = U.diffDays(d, today) < 15;
             if (!(recent && (s.late || r() < 0.15))) {
               const te = hhmm(sl.start, 62);
-              if (s.packer && r() < 0.6) { op('buy.add', { id: `buy${n}`, sid: s.id, date: d, time: te, kind: 'semana', classes: 5, amount: 130, method: method(s), cover: [a.id] }, d, te); s.credit += 5 - owes; }
-              else op('pay.add', { id: `pay${n}`, sid: s.id, date: d, time: te, amount: owes * 30, method: method(s), atts: [a.id] }, d, te);
+              if (s.packer && r() < 0.6) { op('buy.add', { id: `buy${n}`, sid: s.id, date: d, time: te, kind: 'semana', classes: 5, amount: 130, cover: [a.id] }, d, te); s.credit += 5 - owes; }
+              else op('pay.add', { id: `pay${n}`, sid: s.id, date: d, time: te, amount: owes * 30, atts: [a.id] }, d, te);
             }
           }
           // ventas de bebidas
           if (r() < 0.3) {
             const it = r() < 0.6 ? 'b1' : r() < 0.6 ? 'b2' : 'b3';
-            if (stock[it] > 0) { const pr = ITEMS.find((x) => x[0] === it)[3]; stock[it]--; op('sale.add', { id: `sale${n}`, item: it, qty: 1, price: pr, amount: pr, method: 'efectivo', date: d, time: hhmm(sl.start, 63) }, d, hhmm(sl.start, 63)); }
+            if (stock[it] > 0) { const pr = ITEMS.find((x) => x[0] === it)[3]; stock[it]--; const owesIt = isToday ? r() < 0.5 : U.diffDays(d, today) < 10 && s.late && r() < 0.5; op('sale.add', { id: `sale${n}`, item: it, sid: s.id, paid: !owesIt, qty: 1, price: pr, amount: pr, date: d, time: t }, d, t); }
           }
         }
         // ropa, de vez en cuando
-        if (r() < 0.12) {
+        const buyers = studs.filter((x) => x.added && x.from <= d && x.until >= d);
+        if (r() < 0.12 && buyers.length) {
+          const b = buyers[Math.floor(r() * buyers.length)];
           const it = ['p1', 'p2', 'p3', 'p4', 'p5'][Math.floor(r() * 5)];
           const pr = ITEMS.find((x) => x[0] === it)[3];
-          if (stock[it] > 0) { stock[it]--; op('sale.add', { id: `sale${n}`, item: it, qty: 1, price: pr, amount: pr, method: r() < 0.5 ? 'transferencia' : 'efectivo', date: d, time: hhmm(sl.start, 65) }, d, hhmm(sl.start, 65)); }
+          if (stock[it] > 0) { stock[it]--; op('sale.add', { id: `sale${n}`, item: it, sid: b.id, paid: true, qty: 1, price: pr, amount: pr, date: d, time: hhmm(sl.start, 65) }, d, hhmm(sl.start, 65)); }
         }
       }
       // surtir bebidas cada lunes
