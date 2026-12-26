@@ -56,12 +56,13 @@
     toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
   }
 
-  function modal({ title, html = '', buttons = [], onOpen, cls = '', x = false }) {
+  function modal({ title, html = '', buttons = [], onOpen, cls = '' }) {
+    const x = buttons.some((b) => b.label === 'Cerrar');
     return new Promise((resolve) => {
       const wrap = document.createElement('div');
       wrap.className = 'modal-wrap';
       wrap.innerHTML = `<div class="modal ${cls}" role="dialog" aria-modal="true"><div class="grab"></div>
-        ${x ? `<div class="m-head"><h3>${esc(title)}</h3><button type="button" class="m-x" aria-label="Cerrar">✕</button></div>` : title ? `<h3>${esc(title)}</h3>` : ''}<div class="m-body">${html}</div>
+        ${x ? `<div class="m-head${title ? '' : ' bare'}"><h3>${esc(title || '')}</h3><button type="button" class="m-x" aria-label="Cerrar">✕</button></div>` : title ? `<h3>${esc(title)}</h3>` : ''}<div class="m-body">${html}</div>
         ${buttons.length ? `<div class="m-actions">${buttons.map((b, i) => `<button class="btn block ${b.cls || ''}" data-i="${i}" ${b.hidden ? 'hidden' : ''}>${b.label}</button>`).join('')}</div>` : ''}</div>`;
       const close = (v) => { wrap.remove(); document.removeEventListener('keydown', onKey); resolve(v); setTimeout(flushDirty, 0); };
       const onKey = (e) => { if (e.key === 'Escape') close(null); };
@@ -701,8 +702,8 @@
     const list = S().students.slice().sort((a, b) => a.name.localeCompare(b.name, 'es'));
     const r = await modal({
       title: slotLabel(sl),
-      x: true,
       html: list.length ? `<div class="pres">${list.map((s) => { const st = Store.stats(s.id); const sub = [came.has(s.id) ? '<span class="okt">Ya vino</span>' : null, st.credit > 0 ? `Saldo: ${clases(st.credit)}` : 'Sin saldo', st.debt ? `<span class="errt">debe ${money(st.debt)}</span>` : null].filter(Boolean).join(' · '); return `<button type="button" data-pk="${s.id}">${avatar(s.name, '', s)}<span class="who"><b>${esc(s.name)}</b><small>${tagNum(s)} · ${sub}</small></span></button>`; }).join('')}</div>` : '<p>Todavía no hay alumnas. Agrégalas con el buscador.</p>',
+      buttons: [{ label: 'Cerrar', cls: 'ghost', value: null }],
       onOpen: (w, close) => { $('.m-body', w).onclick = (e) => { const b = e.target.closest('[data-pk]'); if (b) close(b.dataset.pk); }; }
     });
     if (!r) return;
