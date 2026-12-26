@@ -1192,7 +1192,7 @@
         <div class="card">
           <div class="set"><h3>Clase suelta</h3><p>Lo que cuesta una clase (y lo que queda a deber quien viene sin saldo).</p>${stepper('pc', money(st.priceClass))}</div>
           <div class="set"><h3>Semana</h3><p>Paquete de clases que se gastan como quieran. No caduca.</p>${stepper('pp', money(st.pricePack))}
-            <div class="stepper" style="margin-top:10px"><button class="icon-btn" data-step="pn" data-d="-1">−</button><output class="num" id="pn">${clases(st.packClasses)}</output><button class="icon-btn" data-step="pn" data-d="1">+</button></div></div>
+            <div class="stepper center" style="margin-top:10px"><button class="icon-btn" data-step="pn" data-d="-1">−</button><output class="num" id="pn">${clases(st.packClasses)}</output><button class="icon-btn" data-step="pn" data-d="1">+</button></div></div>
           <div class="set"><h3>Archivar alumnas</h3><p>Si no vienen en estos días (y no tienen saldo ni deuda), se guardan aparte.</p>${stepper('ad', st.archiveDays + ' días')}</div>
         </div>
         <div class="section"><h2>Inventario</h2></div>
