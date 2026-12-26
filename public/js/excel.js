@@ -91,7 +91,7 @@ const Excel = (() => {
 
   const profitColor = (v) => (v < 0 ? C.red : C.green);
 
-  const sname = (sid) => (Store.student(sid) || { name: '—' }).name;
+  const sname = (sid) => Store.label(Store.student(sid));
   const iname = (iid) => (iid ? (Store.inst(iid) || { name: '—' }).name : 'Sin instructor');
   const section = (ws, row, text) => { const c = ws.getCell(row, 1); c.value = text; c.font = { size: 13, bold: true, color: { argb: C.plum } }; };
 
@@ -224,7 +224,7 @@ const Excel = (() => {
     widths(wc, [28, 12, 30, 12, 12, 12]);
     title(wc, 'Por cobrar · desglose', sub, 6);
     const owed = [];
-    st.students.forEach((s) => Store.stats(s.id, today).owedList.forEach((o) => o.due > 0 && owed.push([s.name, xDate(o.date), o.kind === 'clase' ? `Clase ${o.att.time} · ${iname(o.att.iid)}${o.units > 1 ? ` (${o.units} clases)` : ''}` : `${o.sale.name}${o.sale.qty > 1 ? ' × ' + o.sale.qty : ''}`, o.due, o.date === today ? 'De hoy' : 'De antes', U.diffDays(o.date, today)])));
+    st.students.forEach((s) => Store.stats(s.id, today).owedList.forEach((o) => o.due > 0 && owed.push([Store.label(s), xDate(o.date), o.kind === 'clase' ? `Clase ${o.att.time} · ${iname(o.att.iid)}${o.units > 1 ? ` (${o.units} clases)` : ''}` : `${o.sale.name}${o.sale.qty > 1 ? ' × ' + o.sale.qty : ''}`, o.due, o.date === today ? 'De hoy' : 'De antes', U.diffDays(o.date, today)])));
     owed.sort((a, b) => a[0].localeCompare(b[0]) || a[1] - b[1]);
     table(wc, 4, [{ h: 'Alumna' }, { h: 'Fecha', fmt: DATE }, { h: 'Qué debe' }, { h: 'Monto', num: 1, fmt: MONEY, bold: 1, color: () => C.red }, { h: 'Tipo', color: (v) => (v === 'De hoy' ? C.orange : null) }, { h: 'Días sin pagar', num: 1 }],
       owed.length ? owed : [['Nadie debe', null, '', null, '', null]], { totals: owed.length ? { 0: 'label', 3: 'sum' } : {} });
@@ -235,7 +235,7 @@ const Excel = (() => {
     widths(wsal, [28, 16, 14, 16]);
     title(wsal, 'Saldo de clases por alumna', `Clases que ya pagaron y no han usado (no caducan) · ${U.dmy(today)}`, 4);
     const sal = st.students.map((s) => ({ s, x: Store.stats(s.id, today) })).filter(({ x }) => x.credit > 0).sort((a, b) => b.x.credit - a.x.credit)
-      .map(({ s, x }) => [s.name, x.credit, x.visits, x.last ? xDate(x.last) : null]);
+      .map(({ s, x }) => [Store.label(s), x.credit, x.visits, x.last ? xDate(x.last) : null]);
     table(wsal, 4, [{ h: 'Alumna' }, { h: 'Clases de saldo', num: 1, bold: 1 }, { h: 'Asistencias', num: 1 }, { h: 'Última vez', fmt: DATE }],
       sal.length ? sal : [['Nadie tiene saldo', null, null, null]], { totals: sal.length ? { 0: 'label', 1: 'sum' } : {}, bars: [1] });
     setup(wsal, 4);

@@ -423,3 +423,5 @@ button.cl { border: 0; cursor: pointer; font: 650 13px/1.4 inherit; font-family:
 .modal .field + .seg, .modal .debt + .seg { margin-top: 12px; }
 .debtnote { display: flex; align-items: center; justify-content: space-between; gap: 10px; }
 .debtnote button { border: 0; border-radius: 10px; padding: 8px 14px; background: var(--ok-soft); color: #166534; font-weight: 750; }
+.num-id { font-weight: 750; color: var(--brand-d); }
+.who small .num-id { display: inline; font-size: inherit; }

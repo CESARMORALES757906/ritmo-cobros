@@ -91,7 +91,7 @@ const Pdf = (() => {
     heading(`Por cobrar (al ${U.dmy(today)})`);
     owed.sort((a, b) => b.st.debt - a.st.debt);
     table([{ h: 'Alumna', w: full - 105 }, { h: 'De hoy', w: 35, right: 1 }, { h: 'De antes', w: 35, right: 1 }, { h: 'Total', w: 35, right: 1, bold: 1, color: () => RED }],
-      owed.length ? owed.map(({ s, st: x }) => [s.name, x.debtToday ? money(x.debtToday) : '', x.debtBefore ? money(x.debtBefore) : '', money(x.debt)]) : [['Nadie debe', '', '', '']],
+      owed.length ? owed.map(({ s, st: x }) => [Store.label(s), x.debtToday ? money(x.debtToday) : '', x.debtBefore ? money(x.debtBefore) : '', money(x.debt)]) : [['Nadie debe', '', '', '']],
       owed.length ? { total: ['Total', money(owed.reduce((t, d) => t + d.st.debtToday, 0)), money(owed.reduce((t, d) => t + d.st.debtBefore, 0)), money(owedTotal)] } : {});
 
     heading('Inventario');

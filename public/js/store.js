@@ -9,6 +9,7 @@ const Store = (() => {
   const money2 = (v) => Math.round(v * 100) / 100;
   const blank = () => ({
     cats: CATS.slice(), // categorías de ropa
+    lastNum: 0,         // último número de alumna dado (no se repite aunque borren)
     settings: { ...SETTINGS },
     meta: { demo: false },
     students: [],   // { id, name, created, bday 'MM-DD' }
@@ -36,7 +37,7 @@ const Store = (() => {
     switch (op.t) {
       case 'settings': for (const k of Object.keys(SETTINGS)) if (d[k] !== undefined && num(d[k]) > 0) st.settings[k] = num(d[k]); break;
       case 'meta': if (d.demo !== undefined) st.meta.demo = !!d.demo; break;
-      case 'student.add': if (!find(st.students, d.id)) st.students.push({ id: d.id, name: str(d.name), created: str(d.date, 10), bday: bday(d.bday) }); break;
+      case 'student.add': if (!find(st.students, d.id)) st.students.push({ id: d.id, name: str(d.name), created: str(d.date, 10), bday: bday(d.bday), num: ++st.lastNum }); break;
       case 'student.edit': { const s = find(st.students, d.id); if (s) { if (d.name) s.name = str(d.name); if (d.bday !== undefined) s.bday = bday(d.bday); } break; }
       case 'cat.add': { const c = str(d.name, 30).trim(); if (c && !st.cats.some((x) => U.norm(x) === U.norm(c))) st.cats.push(c); break; }
       case 'cat.del': st.cats = st.cats.filter((x) => x !== d.name); break;
@@ -121,7 +122,8 @@ const Store = (() => {
   // La copia guardada en el celular puede venir de una versión anterior: se pone al día aquí.
   // SCHEMA 3 = ventas con alumna/pagado y pagos con items/parts (0.3).
   // SCHEMA 4 = cumpleaños, categorías y anticipos (0.4): además se vuelve a bajar todo del servidor.
-  const SCHEMA = 4;
+  // SCHEMA 5 = número de alumna.
+  const SCHEMA = 5;
   function upgrade(st) {
     const arr = (k) => (Array.isArray(st[k]) ? st[k] : (st[k] = []));
     arr('pays').forEach((p) => {
@@ -131,6 +133,8 @@ const Store = (() => {
     arr('sales').forEach((s) => { if (s.sid === undefined) s.sid = null; if (s.paid === undefined) s.paid = true; });
     arr('buys').forEach((b) => { if (!Array.isArray(b.cover)) b.cover = []; });
     ['students', 'atts', 'insts', 'slots', 'items', 'stock', 'exps'].forEach(arr);
+    st.students.forEach((s, i) => { if (!s.num) s.num = i + 1; });
+    st.lastNum = st.students.reduce((m, s) => Math.max(m, s.num), st.lastNum || 0);
     if (!st.meta) st.meta = { demo: false };
     if (!Number.isFinite(st.n)) st.n = 0;
     return st;
@@ -311,10 +315,12 @@ const Store = (() => {
     if (!nq) return [];
     const today = U.key();
     const res = [];
+    const num = /^#?(\d+)$/.exec(String(q).trim()); // también se puede buscar por número
     for (const s of view.students) {
       const n = U.norm(s.name);
       let score = -1;
-      if (n.startsWith(nq)) score = 3;
+      if (num) { if (s.num === +num[1]) score = 4; }
+      else if (n.startsWith(nq)) score = 3;
       else if (n.split(' ').some((w) => w.startsWith(nq))) score = 2;
       else if (n.includes(nq)) score = 1;
       if (score < 0) continue;
@@ -324,6 +330,7 @@ const Store = (() => {
     }
     return res.sort((a, b) => b.score - a.score).slice(0, limit);
   }
+  const label = (s) => (s ? `${s.name} #${s.num}` : '—');
   const exactName = (name) => view.students.find((s) => U.norm(s.name) === U.norm(name)) || null;
 
   const byTime = (a, b) => (b.date + b.time).localeCompare(a.date + a.time) || b.n - a.n;
@@ -358,7 +365,7 @@ const Store = (() => {
     get me() { return me; }, get pending() { return pending; }, get cursor() { return cursor; }, get epoch() { return epoch; },
     get totalOps() { return view.n; },
     on: (f) => listeners.add(f), off: (f) => listeners.delete(f),
-    student, inst, slot, item, att, stats, saleOwed, birthdaysOn, isArchived, search, exactName, attsOn, stockOf, slotsOfDay, slotFor, mins,
+    student, inst, slot, item, att, stats, saleOwed, birthdaysOn, isArchived, search, exactName, label, attsOn, stockOf, slotsOfDay, slotFor, mins,
     onLocalChange: null
   };
 })();
