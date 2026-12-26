@@ -202,14 +202,20 @@ const Excel = (() => {
     const inv = st.items.filter((i) => i.active).sort((a, b) => a.cat.localeCompare(b.cat) || a.name.localeCompare(b.name)).map((i) => {
       const q = Store.stockOf(i.id);
       const sold = st.sales.filter((s) => s.item === i.id).reduce((t, s) => t + s.qty, 0);
-      return [i.name, i.cat === 'bebidas' ? 'Bebida' : 'Producto', i.price, q, sold, Math.max(0, q) * i.price];
+      return [i.name, i.cat === 'bebidas' ? 'Bebida' : i.tag || 'Producto', i.price, q, sold, Math.max(0, q) * i.price];
     });
     const vEnd = table(wv, 4, [{ h: 'Producto' }, { h: 'Tipo' }, { h: 'Precio', num: 1, fmt: MONEY }, { h: 'Quedan', num: 1, color: (v) => (v <= 0 ? C.red : v <= P.lowStock ? C.orange : null), bold: 1 }, { h: 'Vendidas', num: 1 }, { h: 'Valor en existencia', num: 1, fmt: MONEY }],
       inv.length ? inv : [['Sin productos', '', null, null, null, null]], { totals: inv.length ? { 0: 'label', 3: 'sum', 4: 'sum', 5: 'sum' } : {} });
     section(wv, vEnd + 2, 'Ventas');
-    const sales = st.sales.slice().sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time)).map((s) => [xDate(s.date), s.time, s.name, s.qty, s.amount, s.sid ? sname(s.sid) : '', s.paid ? 'Pagado' : 'A deber', s.by || '']);
+    const sales = st.sales.slice().sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time)).map((s) => [xDate(s.date), s.time, s.name, s.qty, s.amount, s.sid ? sname(s.sid) : '', Store.saleOwed(s) ? 'A deber' : 'Pagado', s.by || '']);
     table(wv, vEnd + 3, [{ h: 'Fecha', fmt: DATE }, { h: 'Hora' }, { h: 'Producto' }, { h: 'Piezas', num: 1 }, { h: 'Monto', num: 1, fmt: MONEY, bold: 1 }, { h: 'Alumna' }, { h: 'Estado', color: (v) => (v === 'A deber' ? C.red : null) }, { h: 'Vendió' }],
       sales.length ? sales : [['Sin ventas', '', '', null, null, '', '', '']], { totals: sales.length ? { 0: 'label', 3: 'sum', 4: 'sum' } : {} });
+    const cats = Reports.byCategory(span.start, end, st);
+    if (cats.length) {
+      const at = vEnd + 3 + Math.max(1, sales.length) + 4;
+      section(wv, at, 'Ropa: lo que más se vende');
+      table(wv, at + 1, [{ h: 'Categoría' }, { h: 'Piezas', num: 1, bold: 1 }, { h: 'Vendido', num: 1, fmt: MONEY }], cats.map((c) => [c.tag, c.qty, c.amount]), { totals: { 0: 'label', 1: 'sum', 2: 'sum' } });
+    }
     setup(wv, 0);
     wv.views = [{ showGridLines: false }];
 
@@ -218,7 +224,7 @@ const Excel = (() => {
     widths(wc, [28, 12, 30, 12, 12, 12]);
     title(wc, 'Por cobrar · desglose', sub, 6);
     const owed = [];
-    st.students.forEach((s) => Store.stats(s.id, today).owedList.forEach((o) => owed.push([s.name, xDate(o.date), o.kind === 'clase' ? `Clase ${o.att.time} · ${iname(o.att.iid)}${o.units > 1 ? ` (${o.units} clases)` : ''}` : `${o.sale.name}${o.sale.qty > 1 ? ' × ' + o.sale.qty : ''}`, o.amount, o.date === today ? 'De hoy' : 'De antes', U.diffDays(o.date, today)])));
+    st.students.forEach((s) => Store.stats(s.id, today).owedList.forEach((o) => o.due > 0 && owed.push([s.name, xDate(o.date), o.kind === 'clase' ? `Clase ${o.att.time} · ${iname(o.att.iid)}${o.units > 1 ? ` (${o.units} clases)` : ''}` : `${o.sale.name}${o.sale.qty > 1 ? ' × ' + o.sale.qty : ''}`, o.due, o.date === today ? 'De hoy' : 'De antes', U.diffDays(o.date, today)])));
     owed.sort((a, b) => a[0].localeCompare(b[0]) || a[1] - b[1]);
     table(wc, 4, [{ h: 'Alumna' }, { h: 'Fecha', fmt: DATE }, { h: 'Qué debe' }, { h: 'Monto', num: 1, fmt: MONEY, bold: 1, color: () => C.red }, { h: 'Tipo', color: (v) => (v === 'De hoy' ? C.orange : null) }, { h: 'Días sin pagar', num: 1 }],
       owed.length ? owed : [['Nadie debe', null, '', null, '', null]], { totals: owed.length ? { 0: 'label', 3: 'sum' } : {} });
@@ -249,7 +255,7 @@ const Excel = (() => {
     title(wm, 'Todos los movimientos de dinero', sub, 7);
     const inc = Reports.incomeList(span.start, end, st);
     const mov = [
-      ...inc.map((x) => ({ d: x.date, t: x.time, row: [xDate(x.date), x.time, x.sub === 'Pago de deuda' ? 'Pago de deuda' : x.kind === 'clases' ? 'Compra de ' + x.sub.toLowerCase() : 'Venta', (x.sid ? sname(x.sid) : '') + (x.kind !== 'clases' && x.sub !== 'Pago de deuda' ? `${x.sid ? ' · ' : ''}${x.sub}${x.qty > 1 ? ` × ${x.qty}` : ''}` : ''), x.amount, null, x.by || ''] })),
+      ...inc.map((x) => ({ d: x.date, t: x.time, row: [xDate(x.date), x.time, x.ref.items ? x.sub : x.kind === 'clases' ? 'Compra de ' + x.sub.toLowerCase() : 'Venta', (x.sid ? sname(x.sid) : '') + (x.kind !== 'clases' && !x.ref.items ? `${x.sid ? ' · ' : ''}${x.sub}${x.qty > 1 ? ` × ${x.qty}` : ''}` : ''), x.amount, null, x.by || ''] })),
       ...st.exps.map((e) => ({ d: e.date, t: '', row: [xDate(e.date), '', 'Gasto', e.concept, null, e.amount, e.by || ''] }))
     ].sort((a, b) => (b.d + b.t).localeCompare(a.d + a.t)).map((x) => x.row);
     table(wm, 4, [

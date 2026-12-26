@@ -21,7 +21,7 @@ const OP_TYPES = new Set([
   'inst.add', 'inst.edit', 'inst.del',
   'slot.add', 'slot.edit', 'slot.del',
   'item.add', 'item.edit', 'item.del', 'stock.add', 'sale.add',
-  'exp.add', 'void'
+  'exp.add', 'void', 'cat.add', 'cat.del'
 ]);
 
 const MIME = {

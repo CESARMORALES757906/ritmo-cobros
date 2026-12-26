@@ -100,6 +100,12 @@ const Pdf = (() => {
     table([{ h: 'Producto', w: full - 105 }, { h: 'Quedan', w: 35, right: 1, bold: 1, color: (v) => (v <= 0 ? RED : v <= st.settings.lowStock ? OR : null) }, { h: 'Vendidas', w: 35, right: 1 }, { h: 'Vendido', w: 35, right: 1 }],
       items.length ? items.map((i) => { const s = st.sales.filter((x) => x.item === i.id && inR(x.date)); return [i.name, Store.stockOf(i.id), s.reduce((t, x) => t + x.qty, 0), money(s.reduce((t, x) => t + x.amount, 0))]; }) : [['Sin productos', '', '', '']]);
 
+    const cats = Reports.byCategory(per.start, per.end, st);
+    if (cats.length) {
+      heading('Ropa: lo que más se vende');
+      table([{ h: 'Categoría', w: full - 70 }, { h: 'Piezas', w: 35, right: 1, bold: 1 }, { h: 'Vendido', w: 35, right: 1 }], cats.map((c) => [c.tag, c.qty, money(c.amount)]));
+    }
+
     heading('Gastos');
     table([{ h: 'Fecha', w: 30 }, { h: 'Concepto', w: full - 70 }, { h: 'Monto', w: 40, right: 1, bold: 1 }],
       sum.expenseList.length ? sum.expenseList.map((e) => [U.dmy(e.date), e.concept, money(e.amount)]) : [['', 'Sin gastos en este periodo', '']],

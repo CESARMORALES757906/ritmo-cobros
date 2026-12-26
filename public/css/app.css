@@ -405,3 +405,19 @@ a.btn { text-decoration: none; color: inherit; }
 .pres button { all: unset; box-sizing: border-box; display: flex; align-items: center; gap: 12px; padding: 8px 4px; min-height: 56px; border-bottom: 1px solid var(--line); cursor: pointer; color: var(--ink); }
 .pres .av.new { background: var(--grad); }
 .pres .av svg { width: 20px; height: 20px; }
+
+/* ---------- v0.4: campana, pagar, clases a la vista ---------- */
+.classes { flex-wrap: wrap; overflow: visible; margin: 14px 0 0; padding: 0; }
+button.cl { border: 0; cursor: pointer; font: 650 13px/1.4 inherit; font-family: inherit; min-height: 38px; }
+.bell { position: relative; }
+.bell b { position: absolute; top: 4px; right: 4px; min-width: 18px; height: 18px; padding: 0 5px; border-radius: 99px; background: var(--err); color: #fff; font-size: 11px; line-height: 18px; }
+.top { gap: 4px; }
+.payrow { display: flex; align-items: center; }
+.payrow .row { flex: 1; min-width: 0; }
+.payrow .pay { flex: none; margin-right: 10px; border: 0; border-radius: 12px; padding: 10px 14px; background: var(--ok-soft); color: #166534; font-weight: 750; font-size: 14px; }
+.debt .dh.ok { color: var(--ok); }
+.debt li b.okt, .hist b.okt { color: var(--ok); }
+.hist b.errt { color: var(--err); }
+.field select { width: 100%; height: 52px; border: 1.5px solid #e2d8e6; border-radius: 14px; padding: 0 10px; font: inherit; font-size: 17px; background: #fff; color: var(--ink); }
+.field i { font-style: normal; font-weight: 500; color: var(--muted); }
+.modal .field + .seg, .modal .debt + .seg { margin-top: 12px; }

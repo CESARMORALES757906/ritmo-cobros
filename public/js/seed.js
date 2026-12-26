@@ -17,7 +17,7 @@ const Seed = (() => {
     [2, '19:00', '20:00', 'i2'], [4, '19:00', '20:00', 'i2'], [2, '08:00', '09:00', 'i3'], [4, '08:00', '09:00', 'i3'], [6, '09:00', '10:00', 'i3']];
   const ITEMS = [
     ['b1', 'bebidas', 'Agua 600 ml', 15, 48], ['b2', 'bebidas', 'Electrolit', 35, 24], ['b3', 'bebidas', 'Gatorade', 30, 18], ['b4', 'bebidas', 'Café americano', 25, 0],
-    ['p1', 'productos', 'Playera Ritmo', 250, 20], ['p2', 'productos', 'Leggings', 350, 12], ['p3', 'productos', 'Toalla', 120, 15], ['p4', 'productos', 'Termo', 180, 6], ['p5', 'productos', 'Calcetas', 80, 10]
+    ['p1', 'productos', 'Playera Ritmo', 250, 20, 'Playeras'], ['p2', 'productos', 'Mayones', 350, 12, 'Mayones'], ['p3', 'productos', 'Toalla', 120, 15, 'Accesorios'], ['p4', 'productos', 'Termo', 180, 6, 'Accesorios'], ['p5', 'productos', 'Calcetas', 80, 10, 'Calcetas']
   ];
 
   // Números al azar pero siempre iguales (para que la demo se vea igual cada vez)
@@ -34,7 +34,7 @@ const Seed = (() => {
     op('settings', { priceClass: 30, pricePack: 130, packClasses: 5, archiveDays: 30 }, start);
     INSTS.forEach(([id, name]) => op('inst.add', { id, name }, start));
     SLOTS.forEach(([day, s, e, iid], i) => op('slot.add', { id: 'h' + (i + 1), day, start: s, end: e, iid }, start));
-    ITEMS.forEach(([id, cat, name, price, qty]) => op('item.add', { id, cat, name, price, qty, date: start, time: '08:00' }, start));
+    ITEMS.forEach(([id, cat, name, price, qty, tag]) => op('item.add', { id, cat, name, price, qty, tag, date: start, time: '08:00' }, start));
 
     // Perfil de cada alumna
     const studs = NAMES.map((name, i) => {
@@ -45,6 +45,8 @@ const Seed = (() => {
       return { id: 's' + (i + 1), name, from, until, freq, packer: r() < 0.55, transfer: r() < 0.3, late: r() < 0.12, credit: 0, added: false, morning: r() < 0.25 };
     });
     const stock = Object.fromEntries(ITEMS.map(([id, , , , q]) => [id, q]));
+    // cumpleaños: la primera cumple mañana (para ver el aviso) y algunas tienen fecha
+    const bdayOf = (s) => { const i = +s.id.slice(1); return i === 1 ? U.addDays(today, 1).slice(5) : i % 5 === 0 ? `${U.pad((i % 12) + 1)}-${U.pad((i % 27) + 1)}` : ''; };
     const hhmm = (base, plus) => { const m = Store.mins(base) + plus; return `${U.pad(Math.floor(m / 60) % 24)}:${U.pad(m % 60)}`; };
 
     for (let d = start; d <= today; d = U.addDays(d, 1)) {
@@ -67,7 +69,7 @@ const Seed = (() => {
           if (isToday && r() < 0.3) continue; // hoy la clase va a la mitad
           minute += 1 + Math.floor(r() * 2);
           const t = hhmm(sl.start, minute);
-          if (!s.added) { op('student.add', { id: s.id, name: s.name, date: d }, d, t); s.added = true; }
+          if (!s.added) { op('student.add', { id: s.id, name: s.name, date: d, bday: bdayOf(s) }, d, t); s.added = true; }
           // compra antes de clase
           if (s.credit <= 0 && s.packer && !(isToday && r() < 0.5)) {
             op('buy.add', { id: `buy${n}`, sid: s.id, date: d, time: t, kind: 'semana', classes: 5, amount: 130, cover: [] }, d, t);

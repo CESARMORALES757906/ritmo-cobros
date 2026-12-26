@@ -4,10 +4,14 @@
 // y encima las que todavía no se suben (pendientes). Así la app funciona igual con o sin internet.
 const Store = (() => {
   const SETTINGS = { priceClass: 30, pricePack: 130, packClasses: 5, archiveDays: 30, lowStock: 3 };
+  const CATS = ['Blusas', 'Tops', 'Playeras', 'Mayones', 'Shorts', 'Faldas', 'Conjuntos', 'Sudaderas', 'Chamarras', 'Calcetas', 'Tenis', 'Accesorios'];
+  const bday = (v) => (/^(0[1-9]|1[0-2])-(0[1-9]|[12]\d|3[01])$/.test(v) ? v : '');
+  const money2 = (v) => Math.round(v * 100) / 100;
   const blank = () => ({
+    cats: CATS.slice(), // categorías de ropa
     settings: { ...SETTINGS },
     meta: { demo: false },
-    students: [],   // { id, name, created }
+    students: [],   // { id, name, created, bday 'MM-DD' }
     atts: [],       // asistencias { id, sid, date, time, slot, iid, units, price, by, n }
     buys: [],       // saldo comprado { id, sid, date, time, kind: 'clase'|'semana', classes, amount, method, cover: [attId], by, n }
     pays: [],       // pagos de deuda { id, sid, date, time, amount, items: [attId|saleId], parts: [{ cat, amount }], by, n }
@@ -32,8 +36,10 @@ const Store = (() => {
     switch (op.t) {
       case 'settings': for (const k of Object.keys(SETTINGS)) if (d[k] !== undefined && num(d[k]) > 0) st.settings[k] = num(d[k]); break;
       case 'meta': if (d.demo !== undefined) st.meta.demo = !!d.demo; break;
-      case 'student.add': if (!find(st.students, d.id)) st.students.push({ id: d.id, name: str(d.name), created: str(d.date, 10) }); break;
-      case 'student.edit': { const s = find(st.students, d.id); if (s && d.name) s.name = str(d.name); break; }
+      case 'student.add': if (!find(st.students, d.id)) st.students.push({ id: d.id, name: str(d.name), created: str(d.date, 10), bday: bday(d.bday) }); break;
+      case 'student.edit': { const s = find(st.students, d.id); if (s) { if (d.name) s.name = str(d.name); if (d.bday !== undefined) s.bday = bday(d.bday); } break; }
+      case 'cat.add': { const c = str(d.name, 30).trim(); if (c && !st.cats.some((x) => U.norm(x) === U.norm(c))) st.cats.push(c); break; }
+      case 'cat.del': st.cats = st.cats.filter((x) => x !== d.name); break;
       case 'student.del':
         st.students = st.students.filter((s) => s.id !== d.id);
         st.atts = st.atts.filter((x) => x.sid !== d.id);
@@ -48,7 +54,7 @@ const Store = (() => {
         if (!find(st.buys, d.id)) st.buys.push({ id: d.id, sid: d.sid, date: str(d.date, 10), time: str(d.time, 5), kind: d.kind === 'semana' ? 'semana' : 'clase', classes: Math.max(0, num(d.classes)), amount: num(d.amount), method: d.method === 'transferencia' ? 'transferencia' : 'efectivo', cover: Array.isArray(d.cover) ? d.cover : [], by, n: st.n });
         break;
       case 'pay.add':
-        if (!find(st.pays, d.id)) st.pays.push({ id: d.id, sid: d.sid, date: str(d.date, 10), time: str(d.time, 5), amount: num(d.amount), items: [...(Array.isArray(d.atts) ? d.atts : []), ...(Array.isArray(d.items) ? d.items : [])], parts: Array.isArray(d.parts) ? d.parts.map((p) => ({ cat: ['bebidas', 'productos'].includes(p.cat) ? p.cat : 'clases', amount: num(p.amount) })) : [{ cat: 'clases', amount: num(d.amount) }], by, n: st.n });
+        if (!find(st.pays, d.id)) st.pays.push({ id: d.id, sid: d.sid, date: str(d.date, 10), time: str(d.time, 5), amount: num(d.amount), items: [...(Array.isArray(d.atts) ? d.atts : []), ...(Array.isArray(d.items) ? d.items : [])], parts: Array.isArray(d.parts) ? d.parts.map((p) => ({ cat: ['bebidas', 'productos'].includes(p.cat) ? p.cat : 'clases', amount: num(p.amount) })) : [{ cat: 'clases', amount: num(d.amount) }], by, abono: !!d.abono, n: st.n });
         break;
       case 'inst.add': if (!find(st.insts, d.id)) st.insts.push({ id: d.id, name: str(d.name), active: true }); break;
       case 'inst.edit': { const i = find(st.insts, d.id); if (i) { if (d.name) i.name = str(d.name); if ('active' in d) i.active = !!d.active; } break; }
@@ -58,11 +64,11 @@ const Store = (() => {
       case 'slot.del': st.slots = st.slots.filter((s) => s.id !== d.id); break;
       case 'item.add':
         if (!find(st.items, d.id)) {
-          st.items.push({ id: d.id, cat: d.cat === 'productos' ? 'productos' : 'bebidas', name: str(d.name), price: num(d.price), active: true });
+          st.items.push({ id: d.id, cat: d.cat === 'productos' ? 'productos' : 'bebidas', name: str(d.name), price: num(d.price), tag: str(d.tag, 30), active: true });
           if (num(d.qty) > 0) st.stock.push({ id: d.id + ':ini', item: d.id, qty: num(d.qty), date: str(d.date, 10), time: str(d.time, 5), by, n: st.n });
         }
         break;
-      case 'item.edit': { const i = find(st.items, d.id); if (i) { if (d.name) i.name = str(d.name); if (d.price !== undefined) i.price = num(d.price); } break; }
+      case 'item.edit': { const i = find(st.items, d.id); if (i) { if (d.name) i.name = str(d.name); if (d.price !== undefined) i.price = num(d.price); if (d.tag !== undefined) i.tag = str(d.tag, 30); } break; }
       case 'item.del': { const i = find(st.items, d.id); if (i) i.active = false; break; }
       case 'stock.add': if (!find(st.stock, d.id)) st.stock.push({ id: d.id, item: d.item, qty: num(d.qty), date: str(d.date, 10), time: str(d.time, 5), by, n: st.n }); break;
       case 'sale.add': {
@@ -114,7 +120,8 @@ const Store = (() => {
 
   // La copia guardada en el celular puede venir de una versión anterior: se pone al día aquí.
   // SCHEMA 3 = ventas con alumna/pagado y pagos con items/parts (0.3).
-  const SCHEMA = 3;
+  // SCHEMA 4 = cumpleaños, categorías y anticipos (0.4): además se vuelve a bajar todo del servidor.
+  const SCHEMA = 4;
   function upgrade(st) {
     const arr = (k) => (Array.isArray(st[k]) ? st[k] : (st[k] = []));
     arr('pays').forEach((p) => {
@@ -132,7 +139,7 @@ const Store = (() => {
   async function load() {
     try {
       const [b, p, m] = await Promise.all([IDB.get('base'), IDB.get('pending'), IDB.get('me')]);
-      if (b && b.state) { base = upgrade({ ...blank(), ...b.state, settings: { ...SETTINGS, ...(b.state.settings || {}) } }); cursor = b.cursor || 0; epoch = b.epoch || null; if (b.schema !== SCHEMA) saveBase(); }
+      if (b && b.state) { base = upgrade({ ...blank(), ...b.state, settings: { ...SETTINGS, ...(b.state.settings || {}) } }); cursor = b.cursor || 0; epoch = b.epoch || null; if (b.schema !== SCHEMA) { cursor = 0; saveBase(); } }
       pending = Array.isArray(p) ? p : [];
       me = m || null;
     } catch (e) { console.error('No se pudo leer el celular', e); }
@@ -175,6 +182,7 @@ const Store = (() => {
     epoch = resp.epoch;
     const got = resp.ops || [];
     if (!got.length) { if (!cursor) saveBase(); return { changed: false }; }
+    if (!cursor) base = blank(); // bajada completa: se arma desde cero
     applyAll(base, got);
     cursor = got[got.length - 1].seq;
     const ids = new Set(got.map((o) => o.id));
@@ -205,10 +213,18 @@ const Store = (() => {
   //  - Comprar clase/semana suma saldo (y puede cubrir clases que debía, ej. la de hoy).
   //  - Cada asistencia gasta saldo; lo que no alcanza queda como deuda (clases × precio de ese día).
   //  - Un pago de deuda salda clases específicas.
+  //  - Un anticipo baja el total que debe (no es de ninguna cosa en particular).
   function ledgers() {
     return cached('ledgers', () => {
       const L = new Map();
-      const get = (sid) => { let l = L.get(sid); if (!l) L.set(sid, (l = { credit: 0, owed: new Map(), atts: [], visits: 0, units: 0, last: '', paid: 0, buys: [], pays: [], sales: [] })); return l; };
+      const get = (sid) => { let l = L.get(sid); if (!l) L.set(sid, (l = { credit: 0, owed: new Map(), atts: [], visits: 0, units: 0, last: '', paid: 0, buys: [], pays: [], sales: [], abono: 0, abonos: [], settled: new Set() })); return l; };
+      const total = (l) => [...l.owed.values()].reduce((t, o) => t + o.amount, 0);
+      // cuando los anticipos ya alcanzan para todo, la cuenta queda en cero
+      const settle = (l) => {
+        const t = money2(total(l));
+        if (l.abono > 0 && t > 0 && l.abono >= t) { for (const id of l.owed.keys()) l.settled.add(id); l.owed.clear(); l.abono = money2(l.abono - t); l.abonos = []; }
+        if (l.abono <= 0) { l.abono = 0; l.abonos = []; }
+      };
       const ev = [];
       view.atts.forEach((a) => ev.push([a.n, 'a', a]));
       view.buys.forEach((b) => ev.push([b.n, 'b', b]));
@@ -236,30 +252,51 @@ const Store = (() => {
           l.sales.push(r);
           if (r.paid) l.paid += r.amount;
           else l.owed.set(r.id, { id: r.id, kind: 'producto', cat: r.cat, date: r.date, time: r.time, att: null, sale: r, units: 0, amount: r.amount });
+        } else if (r.abono) {
+          l.paid += r.amount; l.pays.push(r);
+          l.abono = money2(l.abono + r.amount); l.abonos.push(r);
         } else {
           l.paid += r.amount; l.pays.push(r);
-          for (const id of r.items || r.atts || []) l.owed.delete(id);
+          let gone = 0;
+          for (const id of r.items || r.atts || []) { const o = l.owed.get(id); if (o) { gone += o.amount; l.owed.delete(id); } }
+          // si se cobró menos que lo saldado, la diferencia ya la cubría un anticipo
+          if (gone > r.amount) l.abono = money2(l.abono - Math.min(l.abono, gone - r.amount));
         }
+        settle(l);
       }
       return L;
     });
   }
-  const EMPTY = { credit: 0, owed: new Map(), atts: [], visits: 0, units: 0, last: '', paid: 0, buys: [], pays: [], sales: [] };
+  const EMPTY = { credit: 0, owed: new Map(), atts: [], visits: 0, units: 0, last: '', paid: 0, buys: [], pays: [], sales: [], abono: 0, abonos: [], settled: new Set() };
 
   function stats(sid, today = U.key()) {
     const l = ledgers().get(sid) || EMPTY;
-    const owedList = [...l.owed.values()].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time));
+    // amount = lo que costó · due = lo que falta (los anticipos se descuentan empezando por lo más nuevo)
+    const owedList = [...l.owed.values()].sort((a, b) => (a.date + a.time).localeCompare(b.date + b.time)).map((o) => ({ ...o, due: o.amount }));
+    let left = l.abono;
+    for (let i = owedList.length - 1; i >= 0 && left > 0; i--) { const use = Math.min(left, owedList[i].amount); owedList[i].due = money2(owedList[i].amount - use); left = money2(left - use); }
     const owedToday = owedList.filter((o) => o.date === today);
     const owedBefore = owedList.filter((o) => o.date < today);
-    const sum = (a) => a.reduce((t, o) => t + o.amount, 0);
+    const sum = (a) => money2(a.reduce((t, o) => t + o.due, 0));
     const s = student(sid);
     return {
       credit: l.credit, visits: l.visits, units: l.units, paid: l.paid,
       last: l.last || (s ? s.created : ''),
       owedList, owedToday, owedBefore,
       debt: sum(owedList), debtToday: sum(owedToday), debtBefore: sum(owedBefore),
-      atts: l.atts, buys: l.buys, pays: l.pays, sales: l.sales
+      atts: l.atts, buys: l.buys, pays: l.pays, sales: l.sales,
+      abono: l.abono, abonos: l.abonos, settled: l.settled
     };
+  }
+
+  // ¿Esta venta sigue sin pagarse? (pudo pagarse después, completa o con anticipos)
+  const saleOwed = (s) => !s.paid && !!s.sid && stats(s.sid).owedList.some((o) => o.id === s.id && o.due > 0);
+
+  // Cumpleaños que caen en la fecha dada (29 de febrero se avisa el 28 en años sin ese día)
+  function birthdaysOn(date) {
+    const md = date.slice(5);
+    const also = md === '02-28' && U.addDays(date, 1).slice(5) === '03-01' ? '02-29' : md;
+    return view.students.filter((s) => s.bday === md || s.bday === also);
   }
 
   // Archivada = lleva más de N días sin venir y no tiene saldo ni deuda (no se borra)
@@ -321,7 +358,7 @@ const Store = (() => {
     get me() { return me; }, get pending() { return pending; }, get cursor() { return cursor; }, get epoch() { return epoch; },
     get totalOps() { return view.n; },
     on: (f) => listeners.add(f), off: (f) => listeners.delete(f),
-    student, inst, slot, item, att, stats, isArchived, search, exactName, attsOn, stockOf, slotsOfDay, slotFor, mins,
+    student, inst, slot, item, att, stats, saleOwed, birthdaysOn, isArchived, search, exactName, attsOn, stockOf, slotsOfDay, slotFor, mins,
     onLocalChange: null
   };
 })();

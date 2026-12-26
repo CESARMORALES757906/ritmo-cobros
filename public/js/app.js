@@ -29,6 +29,7 @@
     cloud: svg('<path d="M17.5 19a4.5 4.5 0 1 0-1.4-8.8A6 6 0 0 0 4.5 12.5 3.5 3.5 0 0 0 6 19z"/>'),
     lock: svg('<rect x="4" y="11" width="16" height="10" rx="2"/><path d="M8 11V7a4 4 0 0 1 8 0v4"/>'),
     clock: svg('<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'),
+    bell: svg('<path d="M6 16v-5a6 6 0 0 1 12 0v5l1.5 2.5h-15zM10 21h4"/>'),
     wave: '<svg viewBox="0 0 48 48" fill="#fff"><rect x="6" y="18" width="5" height="12" rx="2.5"/><rect x="14" y="10" width="5" height="28" rx="2.5"/><rect x="22" y="4" width="5" height="40" rx="2.5"/><rect x="30" y="12" width="5" height="24" rx="2.5"/><rect x="38" y="19" width="5" height="10" rx="2.5"/></svg>'
   };
   const DAYS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
@@ -190,9 +191,71 @@
   }
   const removeTabbar = () => { const bar = $('.tabbar'); if (bar) bar.remove(); };
 
-  const header = (title, sub) => `<header class="top"><h1>${title}${sub ? `<span class="sub">${esc(sub)}</span>` : ''}</h1>
-    <button class="icon-btn" data-go="ajustes" aria-label="Ajustes">${ICON.gear}</button></header>`;
-  app.addEventListener('click', (e) => { const g = e.target.closest('[data-go]'); if (g) go(g.dataset.go); });
+  const header = (title, sub) => { const n = notices().length; return `<header class="top"><h1>${title}${sub ? `<span class="sub">${esc(sub)}</span>` : ''}</h1>
+    <button class="icon-btn bell" data-bell aria-label="Avisos${n ? `: ${n}` : ''}">${ICON.bell}${n ? `<b>${n}</b>` : ''}</button>
+    <button class="icon-btn" data-go="ajustes" aria-label="Ajustes">${ICON.gear}</button></header>`; };
+  app.addEventListener('click', (e) => { const g = e.target.closest('[data-go]'); if (g) go(g.dataset.go); else if (e.target.closest('[data-bell]')) bellSheet(); });
+
+  // ---------- Campana: cumpleaños (hoy y mañana) y lo que hay que surtir ----------
+  function lowItems() { return S().items.filter((i) => i.active && Store.stockOf(i.id) <= P().lowStock).sort((a, b) => Store.stockOf(a.id) - Store.stockOf(b.id)); }
+  function notices() {
+    const today = U.key();
+    return [
+      ...Store.birthdaysOn(U.addDays(today, 1)).map((s) => ({ sid: s.id, name: s.name, txt: 'Mañana es su cumpleaños' })),
+      ...Store.birthdaysOn(today).map((s) => ({ sid: s.id, name: s.name, txt: 'Hoy es su cumpleaños' })),
+      ...lowItems().map((i) => { const q = Store.stockOf(i.id); return { item: i.id, name: i.name, txt: q <= 0 ? 'Agotado' : `Hay que surtir · quedan ${q}` }; })
+    ];
+  }
+  async function bellSheet() {
+    const list = notices();
+    const r = await modal({
+      title: 'Avisos',
+      html: list.length ? `<div class="pres">${list.map((x, i) => `<button type="button" data-n="${i}">${x.sid ? avatar(x.name) : `<span class="av sq productos">${esc(ini2(x.name))}</span>`}<span class="who"><b>${esc(x.name)}</b><small>${esc(x.txt)}</small></span></button>`).join('')}</div>` : '<p>No hay avisos.</p>',
+      buttons: [{ label: 'Cerrar', cls: 'ghost', value: null }],
+      onOpen: (w, close) => { $('.m-body', w).onclick = (e) => { const b = e.target.closest('[data-n]'); if (b) close(list[+b.dataset.n]); }; }
+    });
+    if (r) return r.sid ? studentSheet(r.sid) : itemSheet(r.item);
+  }
+
+  // ---------- Cumpleaños (opcional): día y mes ----------
+  const MONTHS = ['Enero', 'Febrero', 'Marzo', 'Abril', 'Mayo', 'Junio', 'Julio', 'Agosto', 'Septiembre', 'Octubre', 'Noviembre', 'Diciembre'];
+  const bdayText = (v) => (v ? `${+v.slice(3)} de ${MONTHS[+v.slice(0, 2) - 1].toLowerCase()}` : '');
+  const bdayField = (v = '') => `<div class="field"><span>Cumpleaños <i>(opcional)</i></span><div class="two-col">
+    <select class="bd" aria-label="Día"><option value="">Día</option>${Array.from({ length: 31 }, (_, i) => `<option value="${U.pad(i + 1)}" ${v.slice(3) === U.pad(i + 1) ? 'selected' : ''}>${i + 1}</option>`).join('')}</select>
+    <select class="bm" aria-label="Mes"><option value="">Mes</option>${MONTHS.map((m, i) => `<option value="${U.pad(i + 1)}" ${v.slice(0, 2) === U.pad(i + 1) ? 'selected' : ''}>${m}</option>`).join('')}</select></div></div>`;
+  // '' = sin cumpleaños · null = incompleto o fecha que no existe
+  function readBday(w) {
+    const d = $('.bd', w).value, m = $('.bm', w).value;
+    if (!d && !m) return '';
+    if (!d || !m || +d > new Date(2024, +m, 0).getDate()) { toast('Revisa el día y el mes del cumpleaños'); return null; }
+    return m + '-' + d;
+  }
+
+  // ---------- Agregar o editar alumna ----------
+  async function studentForm(s) {
+    const res = await modal({
+      title: s ? 'Editar alumna' : 'Agregar alumna',
+      html: `<label class="field"><span>Nombre completo</span><input id="sn" type="text" value="${esc(s ? s.name : '')}" autocomplete="off" autocapitalize="words"></label>${bdayField(s ? s.bday || '' : '')}`,
+      buttons: [{ label: 'Guardar', cls: 'primary', value: (w) => {
+        const name = U.cleanName($('#sn', w).value);
+        if (!name) { $('#sn', w).focus(); return false; }
+        const other = Store.exactName(name);
+        if (other && (!s || other.id !== s.id)) { toast('Ya hay una alumna con ese nombre'); return false; }
+        const bday = readBday(w);
+        return bday === null ? false : { name, bday };
+      } }, ...(s ? [{ label: 'Eliminar alumna', cls: 'danger', value: 'del' }] : []), { label: 'Cancelar', cls: 'ghost', value: null }],
+      onOpen: (w) => { if (!s) $('#sn', w).focus(); }
+    });
+    if (!res) return;
+    if (res === 'del') {
+      if (await confirmBox('¿Eliminar alumna?', `<p>Se borrará <b>${esc(s.name)}</b> con sus asistencias, saldo y pagos. Tus reportes ya no los contarán.</p>`, 'Eliminar', true)) { Store.act('student.del', { id: s.id }); toast('Alumna eliminada'); }
+      return;
+    }
+    if (s) { Store.act('student.edit', { id: s.id, ...res }); toast('Guardado'); return; }
+    const n = Store.act('student.add', { id: Store.uid(), date: U.key(), ...res });
+    toast('Alumna agregada');
+    return studentSheet(n.id);
+  }
 
   // ================= Iniciar sesión =================
   function viewLogin(again) {
@@ -277,6 +340,7 @@
     const sum = Reports.summary(today, today);
     const debtors = Reports.debts(today).filter((d) => d.st.debtToday > 0).sort((a, b) => a.s.name.localeCompare(b.s.name));
     const owedToday = debtors.reduce((t, d) => t + d.st.debtToday, 0);
+    const due = (list) => list.filter((o) => o.due > 0);
     const slots = Store.slotsOfDay(today);
     const cur = Store.slotFor(today, now);
     const curIsNow = cur && Store.mins(now) >= Store.mins(cur.start) - 45 && Store.mins(now) <= Store.mins(cur.end) + 30;
@@ -291,10 +355,9 @@
           <div class="chips">
             <span class="chip">${U.plural(atts.length, 'asistencia', 'asistencias')}</span>
             ${soldToday ? `<span class="chip">${U.plural(soldToday, 'producto', 'productos')}</span>` : ''}
-            ${owedToday ? `<span class="chip">Por cobrar ${money(owedToday)}</span>` : ''}
           </div>
         </div>
-        <div class="classes">${slots.length ? slots.map((sl) => `<span class="cl ${cur && sl.id === cur.id && curIsNow ? 'now' : ''}">${cur && sl.id === cur.id && curIsNow ? '<i>Ahora</i>' : ''}${esc(slotLabel(sl))}</span>`).join('')
+        <div class="classes">${slots.length ? slots.map((sl) => `<button type="button" class="cl ${cur && sl.id === cur.id && curIsNow ? 'now' : ''}" data-cl="${sl.id}">${cur && sl.id === cur.id && curIsNow ? '<i>Ahora</i>' : ''}${esc(slotLabel(sl))}</button>`).join('')
           : `<span class="cl muted">Hoy no hay clases en el horario · <button class="link" data-go="instructores">configurar</button></span>`}</div>
         <div class="search">
           ${ICON.search}
@@ -303,9 +366,9 @@
         </div>
         <div id="sugg"></div>
         <div class="section"><h2>Cobrar al final de la clase</h2><span class="small">${debtors.length ? money(owedToday) : ''}</span></div>
-        ${debtors.length ? `<div class="card due"><ul class="rows">${debtors.map(({ s, st }) => `<li><button class="row" data-collect="${s.id}">${avatar(s.name)}
-            <span class="who"><b>${esc(s.name)}</b><small>${esc(owedSummary(st.owedToday))}${st.debtBefore ? ` · <span class="errt">debe ${money(st.debtBefore)} de antes</span>` : ''}</small></span>
-            <span class="amt num err">${money(st.debtToday)}<small>cobrar</small></span></button></li>`).join('')}</ul></div>`
+        ${debtors.length ? `<div class="card due"><ul class="rows">${debtors.map(({ s, st }) => `<li class="payrow"><button class="row" data-collect="${s.id}">${avatar(s.name)}
+            <span class="who"><b>${esc(s.name)}</b><small>${esc(owedSummary(due(st.owedToday)))}${st.debtBefore ? ` · <span class="errt">debe ${money(st.debtBefore)} de antes</span>` : ''}</small></span>
+            <span class="amt num err">${money(st.debtToday)}</span></button><button class="pay" data-collect="${s.id}">Pagar</button></li>`).join('')}</ul></div>`
           : `<div class="card okcard"><b>Nadie debe nada de hoy</b>${atts.length ? 'Todas pagaron o usaron su saldo.' : 'Cuando alguien venga sin saldo o se lleve algo sin pagar, aparecerá aquí.'}</div>`}
         <div class="section"><h2>Asistencia de hoy</h2><span class="small">${atts.length ? U.plural(atts.length, 'alumna', 'alumnas') : ''}</span></div>
         <div id="list">${atts.length ? `<div class="card"><ul class="rows">${atts.map((a) => attRow(a, today)).join('')}</ul></div>`
@@ -347,6 +410,8 @@
     app.querySelector('.wrap').addEventListener('click', async (e) => {
       const c = e.target.closest('[data-collect]');
       if (c) { await collectSheet(c.dataset.collect); return; }
+      const cl = e.target.closest('[data-cl]');
+      if (cl) { await rosterSheet(cl.dataset.cl); return; }
       const r = e.target.closest('[data-att]');
       if (r) await attSheet(r.dataset.att);
     });
@@ -359,19 +424,31 @@
     const prods = list.filter((o) => o.kind === 'producto').map((o) => `${o.sale.name}${o.sale.qty > 1 ? ' × ' + o.sale.qty : ''}`);
     return [u ? clases(u) : null, ...prods].filter(Boolean).join(' + ');
   }
+  const round2 = (v) => Math.round(v * 100) / 100;
+  // Un anticipo se reparte (para los reportes) entre clases, bebidas y productos, empezando por lo más nuevo
+  function splitParts(list, amount) {
+    const parts = {};
+    let left = amount;
+    for (let i = list.length - 1; i >= 0 && left > 0; i--) {
+      const o = list[i], use = Math.min(left, o.due), c = o.kind === 'producto' ? o.cat : 'clases';
+      if (use > 0) { parts[c] = round2((parts[c] || 0) + use); left = round2(left - use); }
+    }
+    return Object.entries(parts).map(([cat, a]) => ({ cat, amount: a }));
+  }
   // Para registrar un pago: qué se paga y de qué categoría es cada parte (clases, bebidas, productos)
   function payOf(list) {
     const parts = {};
-    list.forEach((o) => { const c = o.kind === 'producto' ? o.cat : 'clases'; parts[c] = (parts[c] || 0) + o.amount; });
-    return { items: list.map((o) => o.id), parts: Object.entries(parts).map(([cat, amount]) => ({ cat, amount })), amount: list.reduce((t, o) => t + o.amount, 0) };
+    list.forEach((o) => { const c = o.kind === 'producto' ? o.cat : 'clases'; if (o.due > 0) parts[c] = round2((parts[c] || 0) + o.due); });
+    return { items: list.map((o) => o.id), parts: Object.entries(parts).map(([cat, amount]) => ({ cat, amount })), amount: round2(list.reduce((t, o) => t + o.due, 0)) };
   }
 
   // Estado de una asistencia: usó saldo · pagó · debe
   function attState(a) {
     const st = Store.stats(a.sid);
     const o = st.owedList.find((x) => x.id === a.id);
-    if (o) return { cls: 'err', txt: money(o.amount), sub: 'debe' };
-    const paidBy = st.pays.find((p) => p.items.includes(a.id)) || st.buys.find((b) => b.cover.includes(a.id));
+    if (o && o.due > 0) return { cls: 'err', txt: money(o.due), sub: 'debe' };
+    if (o || st.settled.has(a.id)) return { cls: 'ok', txt: 'Pagó', sub: 'anticipo' };
+    const paidBy = st.pays.find((p) => !p.abono && p.items.includes(a.id)) || st.buys.find((b) => b.cover.includes(a.id));
     if (paidBy) return { cls: 'ok', txt: 'Pagó', sub: paidBy.kind === 'semana' ? 'semana' : 'al final' };
     const buyAt = st.buys.find((b) => b.date === a.date && b.n < a.n && a.n - b.n <= 3);
     if (buyAt) return { cls: 'ok', txt: 'Pagó', sub: buyAt.kind === 'semana' ? `semana · quedan ${st.credit}` : 'al llegar' };
@@ -411,13 +488,13 @@
 
   // ---------- Anotar: clase y/o productos, y cómo paga ----------
   // pay: 'despues' (al final / después) · 'ahora' · 'semana' (compra la semana)
-  function registerSheet(sid, newName, { withClass = true, item = null } = {}) {
+  function registerSheet(sid, newName, { withClass = true, item = null, slotId = null } = {}) {
     const s = sid ? Store.student(sid) : null;
     const name = s ? s.name : newName;
     const st = s ? Store.stats(s.id) : { credit: 0, debt: 0, debtBefore: 0, visits: 0, last: '' };
     const date = U.key(), time = U.time();
     const daySlots = Store.slotsOfDay(date);
-    let slot = (Store.slotFor(date, time) || {}).id || null;
+    let slot = slotId || (Store.slotFor(date, time) || {}).id || null;
     const units = 1; // cada vez que se anota es una clase (si toma otra, se anota otra vez)
     let pay = 'despues', cls = withClass, picking = !withClass && !item;
     const cart = new Map(item ? [[item, 1]] : []);
@@ -431,8 +508,8 @@
 
     const preview = () => {
       const credAfter = st.credit + (pay === 'semana' ? P().packClasses : pay === 'ahora' ? need() : 0) - (cls ? units : 0);
-      const saldo = cls ? ` · le ${credAfter === 1 ? 'queda' : 'quedan'} <b>${clases(Math.max(0, credAfter))}</b>` : '';
-      if (!cls && !cart.size) return '<div class="pv">Elige lo que compra.</div>';
+      const saldo = cls || pay === 'semana' ? ` · le ${credAfter === 1 ? 'queda' : 'quedan'} <b>${clases(Math.max(0, credAfter))}</b>` : '';
+      if (!cls && !cart.size && pay !== 'semana') return '<div class="pv">Elige lo que compra.</div>';
       if (!need() && !prodTotal() && pay !== 'semana') return `<div class="pv ok">La clase se descuenta de su saldo${saldo}</div>`;
       if (pay === 'despues') {
         const what = [need() ? clases(need()) : null, cart.size ? prodList() : null].filter(Boolean).join(' + ');
@@ -441,14 +518,15 @@
       return `<div class="pv ok">Paga ahora <b>${money(nowTotal())}</b>${saldo}</div>`;
     };
     const payOpts = () => {
-      const o = [['despues', 'Paga después']];
-      if (need() || prodTotal()) o.push(['ahora', `Paga ahora ${money(need() * P().priceClass + prodTotal())}`]);
-      if (cls) o.push(['semana', `Semana ${money(P().pricePack + prodTotal())}`]);
+      const owes = need() > 0 || prodTotal() > 0;
+      const o = owes ? [['despues', 'Paga después'], ['ahora', `Paga ahora ${money(need() * P().priceClass + prodTotal())}`]] : cls ? [['despues', 'Usa su saldo']] : [];
+      o.push(['semana', `Semana ${money(P().pricePack + prodTotal())}`]);
       return o;
     };
 
     return modal({
       html: `<div class="charge-head">${avatar(name, 'big')}<div><b>${esc(name)}</b><small>${s ? (st.credit > 0 ? `Saldo: ${clases(st.credit)}` : 'Sin saldo') + (st.visits ? ` · vino ${U.ago(st.last)}` : '') : 'Alumna nueva'}</small></div></div>
+        ${s ? '' : bdayField()}
         ${st.debtBefore ? `<div class="notice err">Debe ${money(st.debtBefore)} de antes. Se lo puedes cobrar al final.</div>` : ''}
         <label class="owe"><div><b>Toma clase hoy</b><small id="clsub"></small></div><input type="checkbox" class="switch green" id="wc" ${cls ? 'checked' : ''}></label>
         <div id="clswrap">
@@ -463,14 +541,18 @@
         <div id="pv"></div>`,
       buttons: [
         { label: 'Anotar', cls: 'primary big', value: () => {
-          if (!cls && !cart.size) { toast('Elige un producto o marca la clase'); return false; }
+          if (!cls && !cart.size && pay !== 'semana') { toast('Elige qué compra o marca la clase'); return false; }
           let id = sid;
-          if (!id) id = Store.act('student.add', { id: Store.uid(), name: U.cleanName(newName), date }).id;
+          if (!id) {
+            const bday = readBday(document.querySelector('.modal-wrap'));
+            if (bday === null) return false;
+            id = Store.act('student.add', { id: Store.uid(), name: U.cleanName(newName), date, bday }).id;
+          }
           let a = null;
+          if (pay === 'semana') Store.act('buy.add', { id: Store.uid(), sid: id, date, time, kind: 'semana', classes: P().packClasses, amount: P().pricePack, cover: [] });
           if (cls) {
             const sl = slot ? Store.slot(slot) : null;
             if (pay === 'ahora' && need()) Store.act('buy.add', { id: Store.uid(), sid: id, date, time, kind: 'clase', classes: need(), amount: need() * P().priceClass, cover: [] });
-            if (pay === 'semana') Store.act('buy.add', { id: Store.uid(), sid: id, date, time, kind: 'semana', classes: P().packClasses, amount: P().pricePack, cover: [] });
             a = Store.act('att.add', { id: Store.uid(), sid: id, date, time, slot: sl ? sl.id : null, iid: sl ? sl.iid : null, units, price: P().priceClass }).id;
           }
           for (const [it, q] of cart) {
@@ -478,7 +560,7 @@
             Store.act('sale.add', { id: Store.uid(), item: it, sid: id, paid: pay !== 'despues', name: x.name, qty: q, price: x.price, amount: x.price * q, date, time });
           }
           const x = Store.stats(id);
-          toast(x.debtToday ? `${name}: cobrar ${money(x.debtToday)} al final` : cls ? `${name} · le ${x.credit === 1 ? 'queda' : 'quedan'} ${clases(x.credit)}` : `Venta anotada · ${name}`);
+          toast(x.debtToday ? `${name}: cobrar ${money(x.debtToday)} al final` : cls || pay === 'semana' ? `${name} · le ${x.credit === 1 ? 'queda' : 'quedan'} ${clases(x.credit)}` : `Venta anotada · ${name}`);
           return { sid: id, att: a };
         } },
         { label: 'Cancelar', cls: 'ghost', value: null }
@@ -491,11 +573,8 @@
           $('#cart', w).innerHTML = cart.size ? `<ul class="cart">${[...cart].map(([id, q]) => { const x = Store.item(id); return `<li><span class="cn">${esc(x.name)}<small>${money(x.price)} c/u</small></span><span class="cq"><button type="button" class="icon-btn" data-cq="${id}" data-d="-1">−</button><b>${q}</b><button type="button" class="icon-btn" data-cq="${id}" data-d="1">+</button></span><b class="ct">${money(x.price * q)}</b></li>`; }).join('')}</ul>` : '';
           $('#pickbtn', w).hidden = picking;
           $('#pick', w).innerHTML = picking ? ['bebidas', 'productos'].map((c) => { const l = items().filter((i) => i.cat === c); return l.length ? `<div class="pickcat">${c === 'bebidas' ? 'Bebidas' : 'Productos'}</div><div class="chipsel">${l.map((i) => { const left = Store.stockOf(i.id) - (cart.get(i.id) || 0); return `<button type="button" data-add="${i.id}" ${left <= 0 ? 'disabled' : ''}>${esc(i.name)} · ${money(i.price)}${left <= 0 ? ' · agotado' : ''}</button>`; }).join('')}</div>` : ''; }).join('') || '<p class="hint">No hay productos en el inventario.</p>' : '';
-          if (pay === 'semana' && !cls) pay = 'despues';
           if (pay === 'ahora' && !need() && !prodTotal()) pay = 'despues';
-          const showPay = need() > 0 || prodTotal() > 0 || pay === 'semana';
-          $('#paywrap', w).hidden = !showPay;
-          $('#pay', w).innerHTML = payOpts().map(([k, l]) => `<button type="button" data-p="${k}" class="${pay === k ? 'on' : ''}">${l}</button>`).join('');
+                    $('#pay', w).innerHTML = payOpts().map(([k, l]) => `<button type="button" data-p="${k}" class="${pay === k ? 'on' : ''}">${l}</button>`).join('');
           $('#pv', w).innerHTML = preview();
           const t = nowTotal();
           $('button[data-i="0"]', w).textContent = t > 0 ? `Anotar y cobrar ${money(t)}` : 'Anotar';
@@ -518,43 +597,83 @@
     });
   }
 
-  // ---------- Cobrar al final de la clase ----------
+  // ---------- Cobrar: todo, un anticipo o la semana ----------
   async function collectSheet(sid) {
     const s = Store.student(sid);
     const st = Store.stats(sid);
     if (!s || !st.debt) return;
     const todayCls = st.owedToday.filter((o) => o.kind === 'clase');
-    const todayProd = st.owedToday.filter((o) => o.kind === 'producto');
+    const prodDue = round2(st.owedToday.filter((o) => o.kind === 'producto').reduce((t, o) => t + o.due, 0));
     const todayUnits = todayCls.reduce((t, o) => t + o.units, 0);
-    const prodAmt = todayProd.reduce((t, o) => t + o.amount, 0);
     const canPack = todayUnits > 0 && todayUnits <= P().packClasses;
-    const buttons = [];
-    if (st.debtToday) buttons.push({ label: `Pagó lo de hoy · ${money(st.debtToday)}`, cls: 'primary', value: 'today' });
-    if (canPack) buttons.push({ label: `Compró la semana · ${money(P().pricePack + prodAmt)}`, value: 'pack' });
-    if (st.debtBefore) buttons.push({ label: `Pagó todo lo que debe · ${money(st.debt)}`, cls: st.debtToday ? '' : 'primary', value: 'all' });
-    buttons.push({ label: 'Me lo paga después', cls: 'ghost', value: null });
-    const act = await modal({
+    let mode = 'todo';
+    const read = (w) => round2(parseFloat($('#abono', w).value) || 0);
+    const res = await modal({
       html: `<div class="charge-head">${avatar(s.name, 'big')}<div><b>${esc(s.name)}</b><small>Debe ${money(st.debt)}${st.credit > 0 ? ` · saldo ${clases(st.credit)}` : ''}</small></div></div>
         ${debtBreakdown(st)}
-        ${canPack ? `<p class="hint">“Compró la semana”: paga ${money(P().pricePack)}${prodAmt ? ` + ${money(prodAmt)} de productos` : ''}; la clase de hoy cuenta como 1 de ${P().packClasses} y le ${P().packClasses - todayUnits === 1 ? 'queda' : 'quedan'} ${clases(P().packClasses - todayUnits)}.</p>` : ''}`,
-      buttons
+        <div class="seg" id="mode">${[['todo', `Todo ${money(st.debt)}`], ['anticipo', 'Anticipo'], ...(canPack ? [['semana', `Semana ${money(P().pricePack + prodDue)}`]] : [])].map(([k, l]) => `<button type="button" data-m="${k}">${l}</button>`).join('')}</div>
+        <label class="field" id="abwrap"><span>¿Cuánto deja?</span><input id="abono" type="number" inputmode="decimal" min="0" max="${st.debt}" placeholder="$0"></label>
+        <div id="pvc"></div>`,
+      buttons: [{ label: 'Cobrar', cls: 'primary big', value: (w) => {
+        if (mode !== 'anticipo') return { mode };
+        const v = read(w);
+        if (!(v > 0) || v > st.debt) { toast(`Escribe un anticipo entre $1 y ${money(st.debt)}`); $('#abono', w).focus(); return false; }
+        return { mode, v };
+      } }, { label: 'Cerrar', cls: 'ghost', value: null }],
+      onOpen: (w) => {
+        const sync = () => {
+          $$('[data-m]', w).forEach((b) => b.classList.toggle('on', b.dataset.m === mode));
+          $('#abwrap', w).hidden = mode !== 'anticipo';
+          const v = read(w);
+          $('#pvc', w).innerHTML = mode === 'anticipo' ? (v > 0 && v <= st.debt ? `<div class="pv ${v < st.debt ? 'warn' : 'ok'}">${v < st.debt ? `Va a quedar debiendo <b>${money(round2(st.debt - v))}</b>` : 'Queda al corriente'}</div>` : '')
+            : mode === 'semana' ? `<div class="pv ok">La clase de hoy cuenta como 1 de ${P().packClasses} y le quedan <b>${clases(P().packClasses - todayUnits)}</b></div>` : '';
+          $('button[data-i="0"]', w).textContent = mode === 'todo' ? `Cobrar ${money(st.debt)}` : mode === 'semana' ? `Cobrar ${money(P().pricePack + prodDue)}` : v > 0 ? `Cobrar anticipo ${money(v)}` : 'Cobrar anticipo';
+        };
+        $('#mode', w).onclick = (e) => { const b = e.target.closest('[data-m]'); if (b) { mode = b.dataset.m; sync(); if (mode === 'anticipo') $('#abono', w).focus(); } };
+        $('#abono', w).oninput = sync;
+        sync();
+      }
     });
+    if (!res) return;
     const date = U.key(), time = U.time();
-    const pay = (list) => { const p = payOf(list); if (p.amount) Store.act('pay.add', { id: Store.uid(), sid, date, time, ...p }); };
-    if (act === 'today') pay(st.owedToday);
-    else if (act === 'pack') { Store.act('buy.add', { id: Store.uid(), sid, date, time, kind: 'semana', classes: P().packClasses, amount: P().pricePack, cover: todayCls.map((o) => o.id) }); pay(todayProd); }
-    else if (act === 'all') pay(st.owedList);
-    if (act) toast(act === 'pack' ? `Semana pagada · ${s.name}` : `Cobrado · ${s.name}`);
+    const base = () => ({ id: Store.uid(), sid, date, time });
+    if (res.mode === 'anticipo' && res.v < st.debt) Store.act('pay.add', { ...base(), abono: true, amount: res.v, items: [], parts: splitParts(st.owedList, res.v) });
+    else if (res.mode === 'semana') {
+      Store.act('buy.add', { ...base(), kind: 'semana', classes: P().packClasses, amount: P().pricePack, cover: todayCls.map((o) => o.id) });
+      const p = payOf(Store.stats(sid).owedToday.filter((o) => o.kind === 'producto'));
+      if (p.amount) Store.act('pay.add', { ...base(), ...p });
+    } else Store.act('pay.add', { ...base(), ...payOf(st.owedList) });
+    const x = Store.stats(sid);
+    toast(x.debt ? `${s.name} ahora debe ${money(x.debt)}` : `Cobrado · ${s.name}`);
   }
 
-  // Desglose: de qué es lo que debe (clases y productos)
+  // Desglose: de qué es lo que debe (en rojo) y los anticipos que ha dado (en verde)
   function debtBreakdown(st) {
-    const line = (o) => `<li><span>${U.weekdayShort(o.date)} ${U.shortDate(o.date)} · ${esc(owedLabel(o))}</span><b>${money(o.amount)}</b></li>`;
+    const day = (d) => `${U.weekdayShort(d)} ${U.shortDate(d)}`;
+    const line = (o) => `<li><span>${day(o.date)} · ${esc(owedLabel(o))}</span><b class="errt">${money(o.amount)}</b></li>`;
     let h = '<div class="debt">';
     if (st.owedToday.length) h += `<div class="dh">Debe de hoy</div><ul>${st.owedToday.map(line).join('')}</ul>`;
     if (st.owedBefore.length) h += `<div class="dh">Debe de antes</div><ul>${st.owedBefore.map(line).join('')}</ul>`;
-    h += `<div class="dt"><span>Total</span><b>${money(st.debt)}</b></div></div>`;
+    if (st.abonos.length) h += `<div class="dh ok">Anticipos</div><ul>${st.abonos.map((p) => `<li><span>${day(p.date)} · anticipo</span><b class="okt">−${money(p.amount)}</b></li>`).join('')}</ul>`;
+    h += `<div class="dt"><span>Ahora debe</span><b>${money(st.debt)}</b></div></div>`;
     return h;
+  }
+
+  // ---------- Tocar una clase en Hoy: todas las alumnas en orden ----------
+  async function rosterSheet(slotId) {
+    const sl = Store.slot(slotId);
+    if (!sl) return;
+    const came = new Set(Store.attsOn(U.key()).filter((a) => a.slot === slotId).map((a) => a.sid));
+    const list = S().students.slice().sort((a, b) => a.name.localeCompare(b.name, 'es'));
+    const r = await modal({
+      title: slotLabel(sl),
+      html: list.length ? `<div class="pres">${list.map((s) => { const st = Store.stats(s.id); const sub = [came.has(s.id) ? '<span class="okt">Ya vino</span>' : null, st.credit > 0 ? `Saldo: ${clases(st.credit)}` : 'Sin saldo', st.debt ? `<span class="errt">debe ${money(st.debt)}</span>` : null].filter(Boolean).join(' · '); return `<button type="button" data-pk="${s.id}">${avatar(s.name)}<span class="who"><b>${esc(s.name)}</b><small>${sub}</small></span></button>`; }).join('')}</div>` : '<p>Todavía no hay alumnas. Agrégalas con el buscador.</p>',
+      buttons: [{ label: 'Cerrar', cls: 'ghost', value: null }],
+      onOpen: (w, close) => { $('.m-body', w).onclick = (e) => { const b = e.target.closest('[data-pk]'); if (b) close(b.dataset.pk); }; }
+    });
+    if (!r) return;
+    const done = await registerSheet(r, null, { slotId });
+    if (done) { highlight = done.att || null; render(); }
   }
 
   // ---------- Una asistencia ya anotada ----------
@@ -622,10 +741,10 @@
         else if (mode === 'antes') right = `<span class="amt num err">${money(st.debtBefore)}<small>de antes</small></span>`;
         else if (st.debt) right = `<span class="amt num err">${money(st.debt)}<small>debe</small></span>`;
         else right = `<span class="amt num">${st.credit}<small>${st.credit === 1 ? 'clase' : 'clases'} de saldo</small></span>`;
-        const sub = mode === 'hoy' ? owedSummary(st.owedToday)
-          : mode === 'antes' ? `${owedSummary(st.owedBefore)} · desde el ${U.shortDate(st.owedBefore[0].date)}`
+        const sub = mode === 'hoy' ? owedSummary(st.owedToday.filter((o) => o.due > 0))
+          : mode === 'antes' ? `${owedSummary(st.owedBefore.filter((o) => o.due > 0))} · desde el ${U.shortDate(st.owedBefore.find((o) => o.due > 0).date)}`
           : `${clases(st.visits)} · ${st.visits ? 'vino ' + U.ago(st.last) : 'sin clases'}`;
-        return `<li><button class="row" data-sid="${s.id}">${avatar(s.name)}<span class="who"><b>${esc(s.name)}</b><small>${sub}</small></span>${right}</button></li>`;
+        return `<li class="${mode ? 'payrow' : ''}"><button class="row" data-sid="${s.id}">${avatar(s.name)}<span class="who"><b>${esc(s.name)}</b><small>${sub}</small></span>${right}</button>${mode ? `<button class="pay" data-collect="${s.id}">Pagar</button>` : ''}</li>`;
       };
       const card = (list, mode) => `<div class="card"><ul class="rows">${list.map((x) => row(x, mode)).join('')}</ul></div>`;
       let h = '';
@@ -647,15 +766,8 @@
     }
     $('#q').addEventListener('input', (e) => { alumQ = e.target.value; draw(); });
     $('#seg').onclick = (e) => { const b = e.target.closest('[data-f]'); if (b) { studentFilter = b.dataset.f; render(); } };
-    $('#list').onclick = (e) => { const b = e.target.closest('[data-sid]'); if (b) studentSheet(b.dataset.sid); };
-    $('#add').onclick = async () => {
-      const name = await askText('Agregar alumna', 'Nombre completo', '');
-      if (!name) return;
-      if (Store.exactName(name)) return info('Ya existe', `<p>Ya hay una alumna llamada <b>${esc(U.cleanName(name))}</b>.</p>`);
-      const s = Store.act('student.add', { id: Store.uid(), name: U.cleanName(name), date: U.key() });
-      toast('Alumna agregada');
-      studentSheet(s.id);
-    };
+    $('#list').onclick = (e) => { const c = e.target.closest('[data-collect]'); if (c) return collectSheet(c.dataset.collect); const b = e.target.closest('[data-sid]'); if (b) studentSheet(b.dataset.sid); };
+    $('#add').onclick = () => studentForm(null);
     draw();
   }
 
@@ -669,66 +781,29 @@
     const s = Store.student(sid);
     if (!s) return;
     const st = Store.stats(sid);
-    // historial: asistencias, compras y pagos mezclados
+    // historial: asistencias, compras y pagos mezclados. Verde = dinero que dio · rojo = lo que debe
+    const owes = new Map(st.owedList.filter((o) => o.due > 0).map((o) => [o.id, o]));
     const hist = [
-      ...st.atts.map((a) => ({ d: a.date, t: a.time, n: a.n, txt: `Asistió · ${attClass(a)}${a.units > 1 ? ` (${a.units})` : ''}`, v: '' })),
-      ...st.buys.map((b) => ({ d: b.date, t: b.time, n: b.n, txt: `Compró ${b.kind === 'semana' ? `semana (+${b.classes})` : clases(b.classes)}`, v: money(b.amount) })),
-      ...st.sales.map((v) => ({ d: v.date, t: v.time, n: v.n, txt: `${v.name}${v.qty > 1 ? ' × ' + v.qty : ''}${v.paid ? '' : ' (a deber)'}`, v: money(v.amount) })),
-      ...st.pays.map((p) => ({ d: p.date, t: p.time, n: p.n, txt: 'Pagó lo que debía', v: money(p.amount) }))
+      ...st.atts.map((a) => ({ d: a.date, t: a.time, n: a.n, txt: `Asistió · ${attClass(a)}${a.units > 1 ? ` (${a.units})` : ''}`, v: owes.has(a.id) ? money(owes.get(a.id).amount) : '', c: 'errt' })),
+      ...st.buys.map((b) => ({ d: b.date, t: b.time, n: b.n, txt: `Pagó ${b.kind === 'semana' ? `semana (+${b.classes})` : clases(b.classes)}`, v: money(b.amount), c: 'okt' })),
+      ...st.sales.map((v) => ({ d: v.date, t: v.time, n: v.n, txt: `${v.name}${v.qty > 1 ? ' × ' + v.qty : ''}${owes.has(v.id) ? ' (a deber)' : ''}`, v: money(v.amount), c: owes.has(v.id) ? 'errt' : v.paid ? 'okt' : '' })),
+      ...st.pays.map((p) => ({ d: p.date, t: p.time, n: p.n, txt: p.abono ? 'Anticipo' : 'Pagó lo que debía', v: money(p.amount), c: 'okt' }))
     ].sort((a, b) => (b.d + b.t).localeCompare(a.d + a.t) || b.n - a.n).slice(0, 40);
     const buttons = [];
-    if (st.debt) buttons.push({ label: `Cobrar deuda · ${money(st.debt)}`, cls: 'primary', value: 'collect' });
+    if (st.debt) buttons.push({ label: `Pagar · debe ${money(st.debt)}`, cls: 'primary', value: 'collect' });
     buttons.push({ label: 'Anotar clase o compra', cls: st.debt ? '' : 'primary', value: 'attend' });
-    buttons.push({ label: 'Agregar saldo', value: 'buy' });
-    buttons.push({ label: 'Corregir nombre', value: 'rename' });
-    buttons.push({ label: 'Eliminar alumna', cls: 'danger', value: 'del' });
+    buttons.push({ label: 'Editar', value: 'edit' });
     buttons.push({ label: 'Cerrar', cls: 'ghost', value: null });
     const act = await modal({
-      html: `<div class="charge-head">${avatar(s.name, 'big')}<div><b>${esc(s.name)}</b><small>${st.visits ? `Última vez: ${U.longDate(st.last)}` : 'Sin clases todavía'}</small></div></div>
+      html: `<div class="charge-head">${avatar(s.name, 'big')}<div><b>${esc(s.name)}</b><small>${st.visits ? `Última vez: ${U.longDate(st.last)}` : 'Sin clases todavía'}${s.bday ? ` · cumple el ${bdayText(s.bday)}` : ''}</small></div></div>
         <div class="stats"><div><b class="num">${st.credit}</b><small>saldo (clases)</small></div><div><b class="num">${st.visits}</b><small>asistencias</small></div><div><b class="num" style="color:${st.debt ? 'var(--err)' : 'inherit'}">${money(st.debt)}</b><small>debe</small></div></div>
         ${st.debt ? debtBreakdown(st) : ''}
-        ${hist.length ? `<div class="lbl2">Movimientos</div><ul class="hist">${hist.map((h) => `<li><span>${U.weekdayShort(h.d)} ${U.shortDate(h.d)} · ${esc(h.txt)}</span><b>${h.v}</b></li>`).join('')}</ul>` : ''}`,
+        ${hist.length ? `<div class="lbl2">Movimientos</div><ul class="hist">${hist.map((h) => `<li><span>${U.weekdayShort(h.d)} ${U.shortDate(h.d)} · ${esc(h.txt)}</span><b class="${h.c}">${h.v}</b></li>`).join('')}</ul>` : ''}`,
       buttons
     });
     if (act === 'collect') return collectSheet(sid);
     if (act === 'attend') return registerSheet(sid);
-    if (act === 'buy') return buySheet(sid);
-    if (act === 'rename') {
-      const name = await askText('Corregir nombre', 'Nombre', s.name);
-      if (name) { Store.act('student.edit', { id: sid, name: U.cleanName(name) }); toast('Nombre corregido'); }
-    }
-    if (act === 'del' && await confirmBox('¿Eliminar alumna?', `<p>Se borrará <b>${esc(s.name)}</b> con sus asistencias, saldo y pagos. Tus reportes ya no los contarán.</p>`, 'Eliminar', true)) {
-      Store.act('student.del', { id: sid }); toast('Alumna eliminada');
-    }
-  }
-
-  // Agregar saldo: clase suelta o semana
-  async function buySheet(sid) {
-    const s = Store.student(sid);
-    let kind = 'semana', n = 1;
-    const amount = () => (kind === 'semana' ? P().pricePack : P().priceClass * n);
-    const res = await modal({
-      html: `<div class="charge-head">${avatar(s.name, 'big')}<div><b>${esc(s.name)}</b><small>Saldo actual: ${clases(Store.stats(sid).credit)}</small></div></div>
-        <div class="seg" id="kind"></div>
-        <div id="nwrap"><div class="lbl2">¿Cuántas clases?</div>${stepper('n', n)}</div>
-        <div class="amount"><output class="num" id="amt"></output></div>`,
-      buttons: [{ label: 'Agregar saldo', cls: 'primary big', value: () => {
-        Store.act('buy.add', { id: Store.uid(), sid, date: U.key(), time: U.time(), kind, classes: kind === 'semana' ? P().packClasses : n, amount: amount(), cover: [] });
-        return true;
-      } }, { label: 'Cancelar', cls: 'ghost', value: null }],
-      onOpen: (w) => {
-        const sync = () => {
-          $('#kind', w).innerHTML = [['semana', `Semana (${P().packClasses}) ${money(P().pricePack)}`], ['clase', `Clase ${money(P().priceClass)}`]].map(([k, l]) => `<button type="button" data-k="${k}" class="${kind === k ? 'on' : ''}">${l}</button>`).join('');
-          $('#nwrap', w).hidden = kind === 'semana';
-          $('#n', w).textContent = n;
-          $('#amt', w).textContent = money(amount());
-        };
-        $('#kind', w).onclick = (e) => { const b = e.target.closest('[data-k]'); if (b) { kind = b.dataset.k; sync(); } };
-        w.addEventListener('click', (e) => { const b = e.target.closest('[data-step="n"]'); if (b) { n = Math.max(1, Math.min(20, n + +b.dataset.d)); sync(); } });
-        sync();
-      }
-    });
-    if (res) toast(`Saldo agregado · ${s.name} tiene ${clases(Store.stats(sid).credit)}`);
+    if (act === 'edit') return studentForm(s);
   }
 
   // ================= Inventario =================
@@ -738,22 +813,22 @@
     const salesToday = S().sales.filter((x) => x.date === today);
     const items = S().items.filter((i) => i.active && i.cat === invCat).sort((a, b) => a.name.localeCompare(b.name));
     const L = P().lowStock;
-    const low = S().items.filter((i) => i.active && Store.stockOf(i.id) <= L).sort((a, b) => Store.stockOf(a.id) - Store.stockOf(b.id));
+    const low = lowItems();
     app.innerHTML = `${header('Inventario')}
       <div class="wrap">
         <div class="kpis" style="margin-top:6px">
-          <div class="kpi wide"><div class="k">Vendido hoy</div><div class="v num">${money(salesToday.reduce((t, x) => t + x.amount, 0))}</div><div class="d">${U.plural(salesToday.reduce((t, x) => t + x.qty, 0), 'pieza', 'piezas')}${salesToday.some((x) => !x.paid) ? ` · ${money(salesToday.filter((x) => !x.paid).reduce((t, x) => t + x.amount, 0))} a deber` : ''}</div></div>
+          <div class="kpi wide"><div class="k">Vendido hoy</div><div class="v num">${money(salesToday.reduce((t, x) => t + x.amount, 0))}</div><div class="d">${U.plural(salesToday.reduce((t, x) => t + x.qty, 0), 'pieza', 'piezas')}${salesToday.some(Store.saleOwed) ? ` · ${money(salesToday.filter(Store.saleOwed).reduce((t, x) => t + x.amount, 0))} a deber` : ''}</div></div>
         </div>
         ${low.length ? `<div class="panel surtir"><h3>Hay que surtir <small>· quedan ${L} o menos</small></h3><ul>${low.map((i) => { const q = Store.stockOf(i.id); return `<li data-item="${i.id}"><span>${esc(i.name)}</span><b class="${q <= 0 ? 'errt' : 'warnt'}">${q <= 0 ? 'agotado' : `quedan ${q}`}</b></li>`; }).join('')}</ul></div>` : ''}
         <div class="seg" id="cat" style="margin-top:12px">${[['bebidas', 'Bebidas'], ['productos', 'Productos']].map(([k, l]) => `<button class="${invCat === k ? 'on' : ''}" data-c="${k}">${l} (${S().items.filter((i) => i.active && i.cat === k).length})</button>`).join('')}</div>
         <div style="margin-top:12px">${items.length ? `<div class="card"><ul class="rows">${items.map((i) => {
           const q = Store.stockOf(i.id);
           return `<li><button class="row" data-item="${i.id}"><span class="av sq ${invCat}">${esc(ini2(i.name))}</span>
-            <span class="who"><b>${esc(i.name)}</b><small>${money(i.price)}</small></span>
+            <span class="who"><b>${esc(i.name)}</b><small>${invCat === 'productos' && i.tag ? esc(i.tag) + ' · ' : ''}${money(i.price)}</small></span>
             <span class="qty ${q <= 0 ? 'out' : q <= L ? 'low' : ''}">${q <= 0 ? 'Agotado' : `${q}<small>${q === 1 ? 'pieza' : 'piezas'}</small>`}</span></button></li>`;
         }).join('')}</ul></div>` : `<div class="card empty"><div class="art">${ICON.box}</div><b>Sin ${invCat} todavía</b>Agrega lo que vendes en el estudio.</div>`}</div>
         <button class="btn primary block" id="add" style="margin-top:14px">${ICON.plus} Nuevo producto</button>
-        ${salesToday.length ? `<div class="section"><h2>Ventas de hoy</h2></div><div class="card"><ul class="rows">${salesToday.sort((a, b) => b.time.localeCompare(a.time)).map((x) => `<li><button class="row" data-sale="${x.id}" style="min-height:54px"><span class="who"><b>${esc(x.name)}${x.qty > 1 ? ` × ${x.qty}` : ''}</b><small>${hm12(x.time)}${x.sid ? ' · ' + esc((Store.student(x.sid) || { name: '—' }).name) : ''}</small></span><span class="amt num ${x.paid ? '' : 'err'}">${money(x.amount)}${x.paid ? '' : '<small>a deber</small>'}</span></button></li>`).join('')}</ul></div>` : ''}
+        ${salesToday.length ? `<div class="section"><h2>Ventas de hoy</h2></div><div class="card"><ul class="rows">${salesToday.sort((a, b) => b.time.localeCompare(a.time)).map((x) => `<li><button class="row" data-sale="${x.id}" style="min-height:54px"><span class="who"><b>${esc(x.name)}${x.qty > 1 ? ` × ${x.qty}` : ''}</b><small>${hm12(x.time)}${x.sid ? ' · ' + esc((Store.student(x.sid) || { name: '—' }).name) : ''}</small></span><span class="amt num ${Store.saleOwed(x) ? 'err' : ''}">${money(x.amount)}${Store.saleOwed(x) ? '<small>a deber</small>' : ''}</span></button></li>`).join('')}</ul></div>` : ''}
       </div>`;
     $('#cat').onclick = (e) => { const b = e.target.closest('[data-c]'); if (b) { invCat = b.dataset.c; render(); } };
     $('#add').onclick = () => itemForm(null);
@@ -769,10 +844,13 @@
 
   async function itemForm(id) {
     const it = id ? Store.item(id) : null;
+    let tag = it ? it.tag || '' : '';
+    const tagChips = () => [...new Set([...S().cats, ...(tag ? [tag] : [])])].map((c) => `<button type="button" data-tag="${esc(c)}" class="${c === tag ? 'on' : ''}">${esc(c)}</button>`).join('') + '<button type="button" data-newtag>＋ Nueva</button>';
     const res = await modal({
       title: it ? 'Editar producto' : 'Nuevo producto',
       html: `${it ? '' : `<div class="seg" id="cat">${[['bebidas', 'Bebida'], ['productos', 'Producto']].map(([k, l]) => `<button type="button" data-c="${k}" class="${invCat === k ? 'on' : ''}">${l}</button>`).join('')}</div>`}
         <label class="field"><span>Nombre</span><input id="n" type="text" value="${esc(it ? it.name : '')}" placeholder="${invCat === 'bebidas' ? 'Ej. Agua 600 ml' : 'Ej. Playera talla M'}" autocomplete="off"></label>
+        <div id="tagwrap"><div class="lbl2">Categoría</div><div class="chipsel" id="tags"></div></div>
         <label class="field"><span>Precio de venta</span><input id="p" type="number" inputmode="decimal" min="0" value="${it ? it.price : ''}" placeholder="$0"></label>
         ${it ? '' : '<label class="field"><span>Cantidad que tienes</span><input id="q" type="number" inputmode="numeric" min="0" value="" placeholder="0"></label>'}`,
       buttons: [{ label: 'Guardar', cls: 'primary', value: (w) => {
@@ -780,16 +858,28 @@
         if (!name) { $('#n', w).focus(); return false; }
         if (!(price >= 0)) { $('#p', w).focus(); return false; }
         const cat = it ? it.cat : ($('#cat .on', w) || {}).dataset.c || invCat;
-        return { name, price, qty: it ? 0 : Math.max(0, parseInt($('#q', w).value, 10) || 0), cat };
-      } }, { label: 'Cancelar', cls: 'ghost', value: null }],
+        return { name, price, qty: it ? 0 : Math.max(0, parseInt($('#q', w).value, 10) || 0), cat, tag: cat === 'productos' ? tag : '' };
+      } }, ...(it ? [{ label: 'Quitar del inventario', cls: 'danger', value: 'del' }] : []), { label: 'Cancelar', cls: 'ghost', value: null }],
       onOpen: (w) => {
-        const c = $('#cat', w); if (c) c.onclick = (e) => { const b = e.target.closest('[data-c]'); if (b) $$('[data-c]', c).forEach((x) => x.classList.toggle('on', x === b)); };
-        $('#n', w).focus();
+        const draw = () => { $('#tagwrap', w).hidden = (it ? it.cat : ($('#cat .on', w) || { dataset: {} }).dataset.c) !== 'productos'; $('#tags', w).innerHTML = tagChips(); };
+        const c = $('#cat', w); if (c) c.onclick = (e) => { const b = e.target.closest('[data-c]'); if (b) { $$('[data-c]', c).forEach((x) => x.classList.toggle('on', x === b)); draw(); } };
+        $('#tags', w).onclick = async (e) => {
+          const b = e.target.closest('button'); if (!b) return;
+          if (b.dataset.tag) tag = tag === b.dataset.tag ? '' : b.dataset.tag;
+          else { const n = await askText('Nueva categoría', 'Nombre', ''); if (n) { tag = U.cleanName(n).slice(0, 30); Store.act('cat.add', { name: tag }); tag = S().cats.find((x) => U.norm(x) === U.norm(tag)) || tag; } }
+          draw();
+        };
+        draw();
+        if (!it) $('#n', w).focus();
       }
     });
     if (!res) return;
-    if (it) { Store.act('item.edit', { id: it.id, name: res.name, price: res.price }); toast('Producto actualizado'); }
-    else { invCat = res.cat; Store.act('item.add', { id: Store.uid(), cat: res.cat, name: res.name, price: res.price, qty: res.qty, date: U.key(), time: U.time() }); toast('Producto agregado'); }
+    if (res === 'del') {
+      if (await confirmBox('¿Quitar producto?', `<p>${esc(it.name)} deja de aparecer. Sus ventas se quedan en los reportes.</p>`, 'Quitar', true)) { Store.act('item.del', { id: it.id }); toast('Producto quitado'); }
+      return;
+    }
+    if (it) { Store.act('item.edit', { id: it.id, name: res.name, price: res.price, tag: res.tag }); toast('Producto actualizado'); }
+    else { invCat = res.cat; Store.act('item.add', { id: Store.uid(), cat: res.cat, name: res.name, price: res.price, tag: res.tag, qty: res.qty, date: U.key(), time: U.time() }); toast('Producto agregado'); }
   }
 
   async function itemSheet(id) {
@@ -798,24 +888,22 @@
     const q = Store.stockOf(id);
     const moves = [
       ...S().stock.filter((x) => x.item === id).map((x) => ({ d: x.date, t: x.time, n: x.n, txt: x.id.endsWith(':ini') ? 'Inventario inicial' : 'Entró mercancía', v: `+${x.qty}` })),
-      ...S().sales.filter((x) => x.item === id).map((x) => ({ d: x.date, t: x.time, n: x.n, txt: `Venta${x.sid ? ' a ' + ((Store.student(x.sid) || { name: '—' }).name.split(' ')[0]) : ''} · ${money(x.amount)}${x.paid ? '' : ' (a deber)'}`, v: `−${x.qty}` }))
+      ...S().sales.filter((x) => x.item === id).map((x) => ({ d: x.date, t: x.time, n: x.n, txt: `Venta${x.sid ? ' a ' + ((Store.student(x.sid) || { name: '—' }).name.split(' ')[0]) : ''} · ${money(x.amount)}${Store.saleOwed(x) ? ' (a deber)' : ''}`, v: `−${x.qty}` }))
     ].sort((a, b) => (b.d + b.t).localeCompare(a.d + a.t) || b.n - a.n).slice(0, 15);
     const act = await modal({
-      html: `<div class="charge-head"><span class="av sq big ${it.cat}">${esc(ini2(it.name))}</span><div><b>${esc(it.name)}</b><small>${it.cat === 'bebidas' ? 'Bebida' : 'Producto'} · ${money(it.price)}</small></div></div>
+      html: `<div class="charge-head"><span class="av sq big ${it.cat}">${esc(ini2(it.name))}</span><div><b>${esc(it.name)}</b><small>${it.cat === 'bebidas' ? 'Bebida' : esc(it.tag || 'Producto')} · ${money(it.price)}</small></div></div>
         <div class="stats two"><div><b class="num ${q <= 0 ? 'errt' : q <= P().lowStock ? 'warnt' : ''}">${q}</b><small>en existencia</small></div><div><b class="num">${money(Math.max(0, q) * it.price)}</b><small>valor a precio de venta</small></div></div>
         ${moves.length ? `<div class="lbl2">Movimientos</div><ul class="hist">${moves.map((m) => `<li><span>${U.shortDate(m.d)} · ${esc(m.txt)}</span><b>${m.v}</b></li>`).join('')}</ul>` : ''}`,
       buttons: [
         { label: 'Vender', cls: 'primary', value: 'sell', hidden: q <= 0 },
         { label: 'Agregar mercancía', cls: q <= 0 ? 'primary' : '', value: 'stock' },
-        { label: 'Editar nombre o precio', value: 'edit' },
-        { label: 'Quitar del inventario', cls: 'danger', value: 'del' },
+        { label: 'Editar', value: 'edit' },
         { label: 'Cerrar', cls: 'ghost', value: null }
       ]
     });
     if (act === 'sell') return sellSheet(id);
     if (act === 'stock') return stockSheet(id);
     if (act === 'edit') return itemForm(id);
-    if (act === 'del' && await confirmBox('¿Quitar producto?', `<p>${esc(it.name)} deja de aparecer. Sus ventas se quedan en los reportes.</p>`, 'Quitar', true)) { Store.act('item.del', { id }); toast('Producto quitado'); }
   }
 
   async function sellSheet(id) {
@@ -938,6 +1026,7 @@
         { label: 'Cancelar', cls: 'ghost', value: null }
       ],
       onOpen: (w) => {
+        $('#st', w).onchange = () => { const v = $('#st', w).value; if (v) { const m = Math.min(Store.mins(v) + 60, 23 * 60 + 59); $('#en', w).value = `${U.pad(Math.floor(m / 60))}:${U.pad(m % 60)}`; } };
         $('#day', w).onclick = (e) => { const b = e.target.closest('[data-d]'); if (b) { day = +b.dataset.d; $$('[data-d]', w).forEach((x) => x.classList.toggle('on', x === b)); } };
         $('#ins', w).onclick = (e) => { const b = e.target.closest('[data-i2]'); if (b) { iid = b.dataset.i2; $$('[data-i2]', w).forEach((x) => x.classList.toggle('on', x === b)); } };
       }
@@ -981,6 +1070,8 @@
     const debts = Reports.debts(today);
     const owedAll = debts.reduce((t, d) => t + d.st.debt, 0);
 
+    const cats = Reports.byCategory(per.start, per.end);
+
     app.innerHTML = `${header('Reportes')}
       <div class="wrap">
         <div class="seg" id="kind">${[['dia', 'Día'], ['semana', 'Semana'], ['mes', 'Mes']].map(([k, l]) => `<button class="${rKind === k ? 'on' : ''}" data-k="${k}">${l}</button>`).join('')}</div>
@@ -994,6 +1085,7 @@
         </div>
         ${rKind === 'dia' ? '' : '<div class="panel"><h3>Ingresos por día <small>· toca una barra</small></h3><div id="chart"></div></div>'}
         <div class="panel"><h3>De dónde viene el dinero</h3><div id="from"></div></div>
+        ${cats.length ? `<div class="panel"><h3>Ropa: lo que más se vende</h3><ul class="rank">${cats.map((c) => `<li><div class="bar-bg"><span>${esc(c.tag)}</span><i style="width:${(c.qty / cats[0].qty) * 100}%"></i></div><b>${U.plural(c.qty, 'pieza', 'piezas')} · ${money(c.amount)}</b></li>`).join('')}</ul></div>` : ''}
         ${rKind === 'dia' ? '<div class="panel"><h3>Movimientos del día</h3><div id="daylist"></div></div>' : '<div class="panel"><h3>Las que más vinieron</h3><ul class="rank" id="rank"></ul></div>'}
         <div class="panel"><h3 class="h3row">Gastos <button class="btn ghost" id="addexp">${ICON.plus} Agregar</button></h3><div id="exp"></div></div>
         <button class="btn primary block big" id="excel" style="margin-top:16px">Exportar reporte</button>
@@ -1069,10 +1161,10 @@
           <div class="set"><h3>Archivar alumnas</h3><p>Si no vienen en estos días (y no tienen saldo ni deuda), se guardan aparte.</p>${stepper('ad', st.archiveDays + ' días')}</div>
         </div>
         <div class="section"><h2>Inventario</h2></div>
-        <div class="card"><div class="set"><h3>Avisar para surtir</h3><p>Cuando a un producto le queden estas piezas o menos, aparece en “Hay que surtir”.</p>${stepper('ls', st.lowStock + (st.lowStock === 1 ? ' pieza' : ' piezas'))}</div></div>
-        <div class="section"><h2>Tus cuentas</h2></div>
-        <div class="card"><div class="set"><h3>Reporte del mes</h3><p>Excel completo (y PDF para mandar por WhatsApp en Android).</p><button class="btn primary block" id="excel">Exportar reporte</button></div>
-          <div class="set"><h3>Respaldo</h3><p>Descarga todo lo que se ha capturado (por si acaso). El servidor también guarda una copia diaria.</p><a class="btn block" href="/api/respaldo" download>Descargar respaldo</a></div></div>
+        <div class="card"><div class="set"><h3>Avisar para surtir</h3><p>Cuando a un producto le queden estas piezas o menos, aparece en “Hay que surtir”.</p>${stepper('ls', st.lowStock + (st.lowStock === 1 ? ' pieza' : ' piezas'))}</div>
+          <div class="set"><h3>Categorías de ropa</h3><p>Toca una para quitarla.</p><div class="chipsel">${S().cats.map((c) => `<button type="button" data-delcat="${esc(c)}">${esc(c)} ✕</button>`).join('')}<button type="button" data-newcat>＋ Nueva</button></div></div></div>
+        <div class="section"><h2>Respaldo</h2></div>
+        <div class="card"><div class="set"><p>Descarga todo lo que se ha capturado (por si acaso). El servidor también guarda una copia diaria.</p><a class="btn block" href="/api/respaldo" download>Descargar respaldo</a></div></div>
         <div class="section"><h2>Cuenta</h2></div>
         <div class="card"><div class="set"><h3>${esc(Store.me.name)}</h3><p>Usuario: ${esc(Store.me.username)} · ${Sync.status === 'ok' ? 'todo guardado en el servidor' : Store.pending.length ? U.plural(Store.pending.length, 'cambio sin subir', 'cambios sin subir') : 'sin conexión'}</p><button class="btn block" id="logout">Cerrar sesión</button></div></div>
         <div class="section"><h2>Datos</h2></div>
@@ -1086,7 +1178,10 @@
         <p class="small" style="text-align:center;color:var(--muted);margin:22px 0">Ritmo · versión ${esc(self.APP_VERSION)}<br>Tus datos se guardan en el servidor y en este celular.</p>
       </div>`;
     const set = (k, v) => Store.act('settings', { [k]: v });
-    app.querySelector('.wrap').addEventListener('click', (e) => {
+    app.querySelector('.wrap').addEventListener('click', async (e) => {
+      const dc = e.target.closest('[data-delcat]');
+      if (dc) { const name = dc.dataset.delcat; if (await confirmBox('¿Quitar categoría?', `<p>${esc(name)} ya no saldrá al agregar ropa.</p>`, 'Quitar', true)) Store.act('cat.del', { name }); return; }
+      if (e.target.closest('[data-newcat]')) { const n = await askText('Nueva categoría', 'Nombre', ''); if (n) Store.act('cat.add', { name: U.cleanName(n).slice(0, 30) }); return; }
       const b = e.target.closest('[data-step]');
       if (!b) return;
       const d = +b.dataset.d;
@@ -1096,7 +1191,6 @@
       if (b.dataset.step === 'ad') set('archiveDays', Math.max(7, Math.min(120, st.archiveDays + d)));
       if (b.dataset.step === 'ls') set('lowStock', Math.max(1, Math.min(50, st.lowStock + d)));
     });
-    $('#excel').onclick = () => exportReport();
     $('#logout').onclick = async () => {
       const n = Store.pending.length;
       if (!(await confirmBox('¿Cerrar sesión?', n ? `<p><b>Ojo:</b> hay ${U.plural(n, 'cambio', 'cambios')} que no se ha subido al servidor y se perderían. Mejor espera a tener internet.</p>` : '<p>Para volver a entrar necesitarás tu usuario y contraseña.</p>', 'Cerrar sesión', !!n))) return;
@@ -1136,6 +1230,9 @@
 
   let syncStarted = false;
   const startSyncOnce = () => { if (!syncStarted) { syncStarted = true; Sync.start(); } };
+
+  let day = U.key();
+  document.addEventListener('visibilitychange', () => { if (document.visibilityState === 'visible' && day !== U.key()) { day = U.key(); if (Store.me && !busy()) render(); else dirty = true; } });
 
   // ================= Arranque =================
   tab = location.hash.replace(/^#\/?/, '') || 'hoy';

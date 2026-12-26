@@ -23,7 +23,7 @@ const Reports = (() => {
     const out = [];
     st.buys.forEach((b) => inR(b.date, start, end) && out.push({ kind: 'clases', sub: b.kind === 'semana' ? 'Semana' : (b.classes > 1 ? b.classes + ' clases' : 'Clase'), ref: b, sid: b.sid, date: b.date, time: b.time, amount: b.amount, by: b.by }));
     // un pago de deuda puede ser de clases y de productos: se reparte en su categoría
-    st.pays.forEach((p) => { if (inR(p.date, start, end)) p.parts.forEach((x) => x.amount && out.push({ kind: x.cat, sub: 'Pago de deuda', ref: p, sid: p.sid, date: p.date, time: p.time, amount: x.amount, by: p.by })); });
+    st.pays.forEach((p) => { if (inR(p.date, start, end)) p.parts.forEach((x) => x.amount && out.push({ kind: x.cat, sub: p.abono ? 'Anticipo' : 'Pago de deuda', ref: p, sid: p.sid, date: p.date, time: p.time, amount: x.amount, by: p.by })); });
     // las ventas cuentan cuando se pagan (si quedó a deber, cuenta hasta el pago)
     st.sales.forEach((s) => s.paid && inR(s.date, start, end) && out.push({ kind: s.cat, sub: s.name, ref: s, sid: s.sid, date: s.date, time: s.time, amount: s.amount, by: s.by, qty: s.qty }));
     return out.sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time));
@@ -57,7 +57,7 @@ const Reports = (() => {
   // Deuda pendiente hoy de clases tomadas dentro del rango
   function owedIn(start, end) {
     let t = 0;
-    Store.state.students.forEach((s) => Store.stats(s.id).owedList.forEach((o) => { if (inR(o.date, start, end)) t += o.amount; }));
+    Store.state.students.forEach((s) => Store.stats(s.id).owedList.forEach((o) => { if (inR(o.date, start, end)) t += o.due; }));
     return t;
   }
 
@@ -75,6 +75,18 @@ const Reports = (() => {
     const m = {};
     st.atts.forEach((a) => { if (inR(a.date, start, end)) m[a.sid] = (m[a.sid] || 0) + 1; });
     return Object.entries(m).sort((a, b) => b[1] - a[1]).slice(0, n).map(([sid, visits]) => ({ s: Store.student(sid), visits })).filter((x) => x.s);
+  }
+
+  // Ropa: qué categoría se vende más (piezas y dinero, se haya pagado o no)
+  function byCategory(start, end, st = Store.state) {
+    const m = new Map();
+    st.sales.forEach((s) => {
+      if (s.cat !== 'productos' || !inR(s.date, start, end)) return;
+      const tag = (Store.item(s.item) || {}).tag || 'Sin categoría';
+      const r = m.get(tag) || { tag, qty: 0, amount: 0 };
+      r.qty += s.qty; r.amount += s.amount; m.set(tag, r);
+    });
+    return [...m.values()].sort((a, b) => b.qty - a.qty || b.amount - a.amount);
   }
 
   // Por instructor: asistencias, alumnas distintas y clases dadas
@@ -109,5 +121,5 @@ const Reports = (() => {
     return all.length ? { start: all[0], end: all[all.length - 1] } : null;
   }
 
-  return { period, summary, incomeList, daily, top, byInstructor, debts, owedTotal, span };
+  return { period, summary, incomeList, daily, top, byCategory, byInstructor, debts, owedTotal, span };
 })();
