@@ -496,14 +496,16 @@
     const daySlots = Store.slotsOfDay(date);
     let slot = slotId || (Store.slotFor(date, time) || {}).id || null;
     const units = 1; // cada vez que se anota es una clase (si toma otra, se anota otra vez)
-    let pay = 'despues', cls = withClass, picking = !withClass && !item;
+    let pay = 'despues', advance = 0, payDebt = false, cls = withClass, picking = !withClass && !item;
     const cart = new Map(item ? [[item, 1]] : []);
     const already = s ? Store.attsOn(date).filter((a) => a.sid === s.id) : [];
     const items = () => S().items.filter((i) => i.active).sort((a, b) => a.cat.localeCompare(b.cat) || a.name.localeCompare(b.name));
     const need = () => (cls ? Math.max(0, units - st.credit) : 0);            // clases que no cubre su saldo
     const prodTotal = () => [...cart].reduce((t, [id, q]) => t + Store.item(id).price * q, 0);
     const prodList = () => [...cart].map(([id, q]) => `${Store.item(id).name}${q > 1 ? ' × ' + q : ''}`).join(', ');
-    const nowTotal = () => (pay === 'semana' ? P().pricePack : pay === 'ahora' ? need() * P().priceClass : 0) + (pay === 'despues' ? 0 : prodTotal());
+    const newCharge = () => need() * P().priceClass + prodTotal();          // lo que se está anotando
+    const maxAdvance = () => Math.round((st.debt + newCharge()) * 100) / 100; // todo lo que debería
+    const nowTotal = () => (pay === 'anticipo' ? (advance > 0 && advance <= maxAdvance() ? advance : 0) : pay === 'semana' ? P().pricePack : pay === 'ahora' ? need() * P().priceClass : 0) + (pay === 'despues' || pay === 'anticipo' ? 0 : prodTotal());
     const owedTotal = () => (pay === 'despues' ? need() * P().priceClass + prodTotal() : 0);
 
     const preview = () => {
@@ -511,6 +513,12 @@
       const saldo = cls || pay === 'semana' ? ` · le ${credAfter === 1 ? 'queda' : 'quedan'} <b>${clases(Math.max(0, credAfter))}</b>` : '';
       if (!cls && !cart.size && pay !== 'semana') return '<div class="pv">Elige lo que compra.</div>';
       if (!need() && !prodTotal() && pay !== 'semana') return `<div class="pv ok">La clase se descuenta de su saldo${saldo}</div>`;
+      if (pay === 'anticipo') {
+        if (!(advance > 0)) return '<div class="pv">Escribe cuánto deja.</div>';
+        if (advance > maxAdvance()) return `<div class="pv warn">Es más de lo que debe (${money(maxAdvance())})</div>`;
+        const left = Math.round((maxAdvance() - advance) * 100) / 100;
+        return `<div class="pv ${left ? 'warn' : 'ok'}">Deja <b>${money(advance)}</b>${st.debt ? ` · con lo de antes (${money(st.debt)})` : ''} ${left ? `queda debiendo <b>${money(left)}</b>` : 'queda al corriente'}</div>`;
+      }
       if (pay === 'despues') {
         const what = [need() ? clases(need()) : null, cart.size ? prodList() : null].filter(Boolean).join(' + ');
         return `<div class="pv warn">Queda debiendo <b>${money(owedTotal())}</b> (${esc(what)}) · aparece en “Cobrar al final”${cls && need() === 0 ? `<br>La clase se descuenta de su saldo${saldo}` : cls && need() < units ? `<br>Parte de las clases se descuenta de su saldo${saldo}` : ''}</div>`;
@@ -519,15 +527,15 @@
     };
     const payOpts = () => {
       const owes = need() > 0 || prodTotal() > 0;
-      const o = owes ? [['despues', 'Paga después'], ['ahora', `Paga ahora ${money(need() * P().priceClass + prodTotal())}`]] : cls ? [['despues', 'Usa su saldo']] : [];
+      const o = owes ? [['despues', 'Paga después'], ['ahora', `Paga todo ${money(need() * P().priceClass + prodTotal())}`], ['anticipo', 'Anticipo']] : cls ? [['despues', 'Usa su saldo']] : [];
       o.push(['semana', `Semana ${money(P().pricePack + prodTotal())}`]);
       return o;
     };
 
-    return modal({
+    const done = modal({
       html: `<div class="charge-head">${avatar(name, 'big')}<div><b>${esc(name)}</b><small>${s ? (st.credit > 0 ? `Saldo: ${clases(st.credit)}` : 'Sin saldo') + (st.visits ? ` · vino ${U.ago(st.last)}` : '') : 'Alumna nueva'}</small></div></div>
         ${s ? '' : bdayField()}
-        ${st.debtBefore ? `<div class="notice err">Debe ${money(st.debtBefore)} de antes. Se lo puedes cobrar al final.</div>` : ''}
+        ${st.debt ? `<div class="notice err debtnote"><span>Ya debe ${money(st.debt)}</span><button type="button" id="paynow">Pagar</button></div>` : ''}
         <label class="owe"><div><b>Toma clase hoy</b><small id="clsub"></small></div><input type="checkbox" class="switch green" id="wc" ${cls ? 'checked' : ''}></label>
         <div id="clswrap">
           <div class="lbl2">Clase</div>
@@ -537,11 +545,13 @@
         <div id="cart"></div>
         <button type="button" class="btn block addprod" id="pickbtn">${ICON.plus} Agregar bebida o producto</button>
         <div id="pick"></div>
-        <div id="paywrap"><div class="lbl2">¿Cómo paga?</div><div class="seg" id="pay"></div></div>
+        <div id="paywrap"><div class="lbl2">¿Cómo paga?</div><div class="seg" id="pay"></div>
+          <label class="field" id="advwrap" hidden><span>¿Cuánto deja?</span><input id="adv" type="number" inputmode="decimal" min="0" placeholder="$0"></label></div>
         <div id="pv"></div>`,
       buttons: [
         { label: 'Anotar', cls: 'primary big', value: () => {
           if (!cls && !cart.size && pay !== 'semana') { toast('Elige qué compra o marca la clase'); return false; }
+          if (pay === 'anticipo' && !(advance > 0 && advance <= maxAdvance())) { toast(`Escribe un anticipo entre $1 y ${money(maxAdvance())}`); return false; }
           let id = sid;
           if (!id) {
             const bday = readBday(document.querySelector('.modal-wrap'));
@@ -557,10 +567,16 @@
           }
           for (const [it, q] of cart) {
             const x = Store.item(it);
-            Store.act('sale.add', { id: Store.uid(), item: it, sid: id, paid: pay !== 'despues', name: x.name, qty: q, price: x.price, amount: x.price * q, date, time });
+            Store.act('sale.add', { id: Store.uid(), item: it, sid: id, paid: pay !== 'despues' && pay !== 'anticipo', name: x.name, qty: q, price: x.price, amount: x.price * q, date, time });
+          }
+          if (pay === 'anticipo') {
+            const now = Store.stats(id);
+            const base = { id: Store.uid(), sid: id, date, time };
+            if (advance >= now.debt) Store.act('pay.add', { ...base, ...payOf(now.owedList) });
+            else Store.act('pay.add', { ...base, abono: true, amount: advance, items: [], parts: splitParts(now.owedList, advance) });
           }
           const x = Store.stats(id);
-          toast(x.debtToday ? `${name}: cobrar ${money(x.debtToday)} al final` : cls || pay === 'semana' ? `${name} · le ${x.credit === 1 ? 'queda' : 'quedan'} ${clases(x.credit)}` : `Venta anotada · ${name}`);
+          toast(pay === 'anticipo' ? `Anticipo ${money(advance)} · ${x.debt ? `debe ${money(x.debt)}` : 'al corriente'}` : x.debtToday ? `${name}: cobrar ${money(x.debtToday)} al final` : cls || pay === 'semana' ? `${name} · le ${x.credit === 1 ? 'queda' : 'quedan'} ${clases(x.credit)}` : `Venta anotada · ${name}`);
           return { sid: id, att: a };
         } },
         { label: 'Cancelar', cls: 'ghost', value: null }
@@ -573,7 +589,8 @@
           $('#cart', w).innerHTML = cart.size ? `<ul class="cart">${[...cart].map(([id, q]) => { const x = Store.item(id); return `<li><span class="cn">${esc(x.name)}<small>${money(x.price)} c/u</small></span><span class="cq"><button type="button" class="icon-btn" data-cq="${id}" data-d="-1">−</button><b>${q}</b><button type="button" class="icon-btn" data-cq="${id}" data-d="1">+</button></span><b class="ct">${money(x.price * q)}</b></li>`; }).join('')}</ul>` : '';
           $('#pickbtn', w).hidden = picking;
           $('#pick', w).innerHTML = picking ? ['bebidas', 'productos'].map((c) => { const l = items().filter((i) => i.cat === c); return l.length ? `<div class="pickcat">${c === 'bebidas' ? 'Bebidas' : 'Productos'}</div><div class="chipsel">${l.map((i) => { const left = Store.stockOf(i.id) - (cart.get(i.id) || 0); return `<button type="button" data-add="${i.id}" ${left <= 0 ? 'disabled' : ''}>${esc(i.name)} · ${money(i.price)}${left <= 0 ? ' · agotado' : ''}</button>`; }).join('')}</div>` : ''; }).join('') || '<p class="hint">No hay productos en el inventario.</p>' : '';
-          if (pay === 'ahora' && !need() && !prodTotal()) pay = 'despues';
+          if ((pay === 'ahora' || pay === 'anticipo') && !need() && !prodTotal()) pay = 'despues';
+          $('#advwrap', w).hidden = pay !== 'anticipo';
                     $('#pay', w).innerHTML = payOpts().map(([k, l]) => `<button type="button" data-p="${k}" class="${pay === k ? 'on' : ''}">${l}</button>`).join('');
           $('#pv', w).innerHTML = preview();
           const t = nowTotal();
@@ -582,6 +599,8 @@
         $('#wc', w).onchange = (e) => { cls = e.target.checked; sync(); };
         $('#slots', w).onclick = (e) => { const b = e.target.closest('[data-slot]'); if (b) { slot = b.dataset.slot || null; sync(); } };
         $('#pay', w).onclick = (e) => { const b = e.target.closest('[data-p]'); if (b) { pay = b.dataset.p; sync(); } };
+        $('#adv', w).oninput = (e) => { advance = Math.round((parseFloat(e.target.value) || 0) * 100) / 100; sync(); };
+        const pn = $('#paynow', w); if (pn) pn.onclick = () => { payDebt = true; $('button[data-i="1"]', w).click(); };
         $('#pickbtn', w).onclick = () => { picking = true; sync(); };
         w.addEventListener('click', (e) => {
           const add = e.target.closest('[data-add]'); if (add) { cart.set(add.dataset.add, (cart.get(add.dataset.add) || 0) + 1); picking = false; sync(); return; }
@@ -595,6 +614,7 @@
         sync();
       }
     });
+    return done.then((r) => (payDebt ? collectSheet(sid).then(() => null) : r));
   }
 
   // ---------- Cobrar: todo, un anticipo o la semana ----------
