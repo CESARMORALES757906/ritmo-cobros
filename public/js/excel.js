@@ -207,7 +207,7 @@ const Excel = (() => {
     const vEnd = table(wv, 4, [{ h: 'Producto' }, { h: 'Tipo' }, { h: 'Precio', num: 1, fmt: MONEY }, { h: 'Quedan', num: 1, color: (v) => (v <= 0 ? C.red : v <= P.lowStock ? C.orange : null), bold: 1 }, { h: 'Vendidas', num: 1 }, { h: 'Valor en existencia', num: 1, fmt: MONEY }],
       inv.length ? inv : [['Sin productos', '', null, null, null, null]], { totals: inv.length ? { 0: 'label', 3: 'sum', 4: 'sum', 5: 'sum' } : {} });
     section(wv, vEnd + 2, 'Ventas');
-    const sales = st.sales.slice().sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time)).map((s) => [xDate(s.date), s.time, s.name, s.qty, s.amount, s.sid ? sname(s.sid) : '', Store.saleOwed(s) ? 'A deber' : 'Pagado', s.by || '']);
+    const sales = st.sales.slice().sort((a, b) => (b.date + b.time).localeCompare(a.date + a.time)).map((s) => [xDate(s.date), s.time, s.name, s.qty, s.amount, s.sid ? sname(s.sid) : '', Store.saleOwed(s) ? 'A deber' : !s.paid && !Store.student(s.sid) ? 'No se cobró' : 'Pagado', s.by || '']);
     table(wv, vEnd + 3, [{ h: 'Fecha', fmt: DATE }, { h: 'Hora' }, { h: 'Producto' }, { h: 'Piezas', num: 1 }, { h: 'Monto', num: 1, fmt: MONEY, bold: 1 }, { h: 'Alumna' }, { h: 'Estado', color: (v) => (v === 'A deber' ? C.red : null) }, { h: 'Vendió' }],
       sales.length ? sales : [['Sin ventas', '', '', null, null, '', '', '']], { totals: sales.length ? { 0: 'label', 3: 'sum', 4: 'sum' } : {} });
     const cats = Reports.byCategory(span.start, end, st);

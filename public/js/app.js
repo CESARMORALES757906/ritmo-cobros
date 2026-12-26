@@ -248,7 +248,7 @@
     });
     if (!res) return;
     if (res === 'del') {
-      if (await confirmBox('¿Eliminar alumna?', `<p>Se borrará <b>${esc(s.name)}</b> con sus asistencias, saldo y pagos. Tus reportes ya no los contarán.</p>`, 'Eliminar', true)) { Store.act('student.del', { id: s.id }); toast('Alumna eliminada'); }
+      if (await confirmBox('¿Eliminar alumna?', `${Store.stats(s.id).debt ? `<p><b class="errt">Ojo: todavía debe ${money(Store.stats(s.id).debt)}.</b> Si la borras, ya no podrás cobrarlo.</p>` : ''}<p>Se borrará <b>${esc(s.name)}</b> con sus asistencias, saldo y pagos. Tus reportes ya no los contarán.</p>`, 'Eliminar', true)) { Store.act('student.del', { id: s.id }); toast('Alumna eliminada'); }
       return;
     }
     if (s) { Store.act('student.edit', { id: s.id, ...res }); toast('Guardado'); return; }
@@ -367,7 +367,7 @@
         <div id="sugg"></div>
         <div class="section"><h2>Cobrar al final de la clase</h2><span class="small">${debtors.length ? money(owedToday) : ''}</span></div>
         ${debtors.length ? `<div class="card due"><ul class="rows">${debtors.map(({ s, st }) => `<li class="payrow"><button class="row" data-collect="${s.id}">${avatar(s.name)}
-            <span class="who"><b>${esc(s.name)}</b><small>${esc(owedSummary(due(st.owedToday)))}${st.debtBefore ? ` · <span class="errt">debe ${money(st.debtBefore)} de antes</span>` : ''}</small></span>
+            <span class="who"><b>${esc(s.name)}</b><small>${esc(owedSummary(due(st.owedToday)))}${st.debtBefore ? ` · <span class="errt">antes ${money(st.debtBefore)}</span>` : ''}</small></span>
             <span class="amt num err">${money(st.debtToday)}</span></button><button class="pay" data-collect="${s.id}">Pagar</button></li>`).join('')}</ul></div>`
           : `<div class="card okcard"><b>Nadie debe nada de hoy</b>${atts.length ? 'Todas pagaron o usaron su saldo.' : 'Cuando alguien venga sin saldo o se lleve algo sin pagar, aparecerá aquí.'}</div>`}
         <div class="section"><h2>Asistencia de hoy</h2><span class="small">${atts.length ? U.plural(atts.length, 'alumna', 'alumnas') : ''}</span></div>
@@ -674,7 +674,11 @@
     let h = '<div class="debt">';
     if (st.owedToday.length) h += `<div class="dh">Debe de hoy</div><ul>${st.owedToday.map(line).join('')}</ul>`;
     if (st.owedBefore.length) h += `<div class="dh">Debe de antes</div><ul>${st.owedBefore.map(line).join('')}</ul>`;
-    if (st.abonos.length) h += `<div class="dh ok">Anticipos</div><ul>${st.abonos.map((p) => `<li><span>${day(p.date)} · anticipo</span><b class="okt">−${money(p.amount)}</b></li>`).join('')}</ul>`;
+    if (st.abono > 0) {
+      // si ya se usó parte de un anticipo (o sobró al cancelar algo), se muestra lo que queda a favor
+      const exact = round2(st.abonos.reduce((n, p) => n + p.amount, 0)) === st.abono;
+      h += `<div class="dh ok">Anticipos</div><ul>${exact ? st.abonos.map((p) => `<li><span>${day(p.date)} · anticipo</span><b class="okt">−${money(p.amount)}</b></li>`).join('') : `<li><span>Queda de sus anticipos</span><b class="okt">−${money(st.abono)}</b></li>`}</ul>`;
+    }
     h += `<div class="dt"><span>Ahora debe</span><b>${money(st.debt)}</b></div></div>`;
     return h;
   }
@@ -818,6 +822,7 @@
       html: `<div class="charge-head">${avatar(s.name, 'big')}<div><b>${esc(s.name)}</b><small>${st.visits ? `Última vez: ${U.longDate(st.last)}` : 'Sin clases todavía'}${s.bday ? ` · cumple el ${bdayText(s.bday)}` : ''}</small></div></div>
         <div class="stats"><div><b class="num">${st.credit}</b><small>saldo (clases)</small></div><div><b class="num">${st.visits}</b><small>asistencias</small></div><div><b class="num" style="color:${st.debt ? 'var(--err)' : 'inherit'}">${money(st.debt)}</b><small>debe</small></div></div>
         ${st.debt ? debtBreakdown(st) : ''}
+        ${!st.debt && st.abono > 0 ? `<div class="pv ok">Tiene <b>${money(st.abono)}</b> a favor: se descuenta de lo próximo que deba.</div>` : ''}
         ${hist.length ? `<div class="lbl2">Movimientos</div><ul class="hist">${hist.map((h) => `<li><span>${U.weekdayShort(h.d)} ${U.shortDate(h.d)} · ${esc(h.txt)}</span><b class="${h.c}">${h.v}</b></li>`).join('')}</ul>` : ''}`,
       buttons
     });

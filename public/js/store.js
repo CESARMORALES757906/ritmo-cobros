@@ -290,7 +290,7 @@ const Store = (() => {
   }
 
   // ¿Esta venta sigue sin pagarse? (pudo pagarse después, completa o con anticipos)
-  const saleOwed = (s) => !s.paid && !!s.sid && stats(s.sid).owedList.some((o) => o.id === s.id && o.due > 0);
+  const saleOwed = (s) => !s.paid && !!student(s.sid) && stats(s.sid).owedList.some((o) => o.id === s.id && o.due > 0);
 
   // Cumpleaños que caen en la fecha dada (29 de febrero se avisa el 28 en años sin ese día)
   function birthdaysOn(date) {
