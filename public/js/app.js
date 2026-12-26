@@ -34,7 +34,9 @@
   };
   const DAYS = ['Domingo', 'Lunes', 'Martes', 'Miércoles', 'Jueves', 'Viernes', 'Sábado'];
   const WEEK = [1, 2, 3, 4, 5, 6, 0];
-  const avatar = (name, cls = '') => `<span class="av ${cls}" style="background:${U.avatarColor(name)}">${esc(U.initials(name))}</span>`;
+  // con alumnas del mismo nombre, cada una toma el color siguiente (s = alumna; null = todavía no se guarda)
+  const twins = (name, s) => (s === undefined ? 0 : S().students.filter((o) => U.norm(o.name) === U.norm(name) && (!s || o.num < s.num)).length);
+  const avatar = (name, cls = '', s) => `<span class="av ${cls}" style="background:${U.avatarColor(name, twins(name, s))}">${esc(U.initials(name))}</span>`;
   const hm12 = (t) => { if (!t) return ''; const [h, m] = t.split(':').map(Number); return `${((h + 11) % 12) + 1}:${U.pad(m)} ${h < 12 ? 'am' : 'pm'}`; };
   const slotLabel = (sl) => (sl ? `${hm12(sl.start)} · ${(Store.inst(sl.iid) || { name: 'Sin instructor' }).name}` : 'Sin clase asignada');
   const attClass = (a) => { const sl = a.slot && Store.slot(a.slot); const i = a.iid && Store.inst(a.iid); return `${sl ? hm12(sl.start) : hm12(a.time)}${i ? ' · ' + i.name : ''}`; };
@@ -212,7 +214,7 @@
     const list = notices();
     const r = await modal({
       title: 'Avisos',
-      html: list.length ? `<div class="pres">${list.map((x, i) => `<button type="button" data-n="${i}">${x.sid ? avatar(x.name) : `<span class="av sq productos">${esc(ini2(x.name))}</span>`}<span class="who"><b>${esc(x.name)}</b><small>${x.s ? tagNum(x.s) + ' · ' : ''}${esc(x.txt)}</small></span></button>`).join('')}</div>` : '<p>No hay avisos.</p>',
+      html: list.length ? `<div class="pres">${list.map((x, i) => `<button type="button" data-n="${i}">${x.sid ? avatar(x.name, '', x.s) : `<span class="av sq productos">${esc(ini2(x.name))}</span>`}<span class="who"><b>${esc(x.name)}</b><small>${x.s ? tagNum(x.s) + ' · ' : ''}${esc(x.txt)}</small></span></button>`).join('')}</div>` : '<p>No hay avisos.</p>',
       buttons: [{ label: 'Cerrar', cls: 'ghost', value: null }],
       onOpen: (w, close) => { $('.m-body', w).onclick = (e) => { const b = e.target.closest('[data-n]'); if (b) close(list[+b.dataset.n]); }; }
     });
@@ -368,7 +370,7 @@
         </div>
         <div id="sugg"></div>
         <div class="section"><h2>Cobrar al final de la clase</h2><span class="small">${debtors.length ? money(owedToday) : ''}</span></div>
-        ${debtors.length ? `<div class="card due"><ul class="rows">${debtors.map(({ s, st }) => `<li class="payrow"><button class="row" data-collect="${s.id}">${avatar(s.name)}
+        ${debtors.length ? `<div class="card due"><ul class="rows">${debtors.map(({ s, st }) => `<li class="payrow"><button class="row" data-collect="${s.id}">${avatar(s.name, '', s)}
             <span class="who"><b>${esc(s.name)}</b><small>${tagNum(s)} · ${esc(owedSummary(due(st.owedToday)))}${st.debtBefore ? ` · <span class="errt">antes ${money(st.debtBefore)}</span>` : ''}</small></span>
             <span class="amt num err">${money(st.debtToday)}${st.debtBefore ? '<small>hoy</small>' : ''}</span></button><button class="pay" data-collect="${s.id}">Pagar</button></li>`).join('')}</ul></div>`
           : `<div class="card okcard"><b>Nadie debe nada de hoy</b>${atts.length ? 'Todas pagaron o usaron su saldo.' : 'Cuando alguien venga sin saldo o se lleve algo sin pagar, aparecerá aquí.'}</div>`}
@@ -391,7 +393,7 @@
       let h = res.map(({ s, st, archived }) => {
         const sub = [came.has(s.id) ? 'Ya vino hoy' : null, archived ? `Archivada · ${U.ago(st.last)}` : null,
           st.credit > 0 ? `Saldo: ${clases(st.credit)}` : 'Sin saldo', st.debt ? `<span class="errt">debe ${money(st.debt)}</span>` : null].filter(Boolean).join(' · ');
-        return `<div class="srow"><button data-sid="${s.id}">${avatar(s.name)}<span class="who"><b>${highlightMatch(s.name, hoyQ)}</b><small>${found(s)}${sub}</small></span>${st.credit > 0 ? `<span class="pill">${st.credit}</span>` : ''}</button><button class="buy" data-buy="${s.id}">Comprar</button></div>`;
+        return `<div class="srow"><button data-sid="${s.id}">${avatar(s.name, '', s)}<span class="who"><b>${highlightMatch(s.name, hoyQ)}</b><small>${found(s)}${sub}</small></span>${st.credit > 0 ? `<span class="pill">${st.credit}</span>` : ''}</button><button class="buy" data-buy="${s.id}">Comprar</button></div>`;
       }).join('');
       if (!isNum(hoyQ) && U.cleanName(hoyQ).length >= 2) h += `<div class="srow"><button class="new" data-new="1"><span class="av">${ICON.plus}</span><span class="who"><b>Agregar ${exact ? 'otra ' : ''}“${esc(U.cleanName(hoyQ))}”</b><small>${exact ? 'Otra persona con el mismo nombre' : 'Alumna nueva'}</small></span></button></div>`;
       $('#sugg').innerHTML = h ? `<div class="sugg">${h}</div>` : '';
@@ -466,7 +468,7 @@
     const s = Store.student(a.sid) || { name: '—' };
     const x = attState(a);
     const bought = S().sales.filter((v) => v.sid === a.sid && v.date === a.date).map((v) => `${v.name}${v.qty > 1 ? ' × ' + v.qty : ''}`);
-    return `<li><button class="row ${a.id === highlight ? 'pop' : ''}" data-att="${a.id}">${avatar(s.name)}
+    return `<li><button class="row ${a.id === highlight ? 'pop' : ''}" data-att="${a.id}">${avatar(s.name, '', s)}
       <span class="who"><b>${esc(s.name)}</b><small>${tagNum(s)} · ${esc(attClass(a))}${a.units > 1 ? ` · <b class="tag">${a.units} clases</b>` : ''}${bought.length ? ` · <span class="tag">+ ${esc(bought.join(', '))}</span>` : ''}</small></span>
       <span class="amt num ${x.cls}">${x.txt}<small>${esc(x.sub)}</small></span></button></li>`;
   }
@@ -541,7 +543,7 @@
     };
 
     const done = modal({
-      html: `<div class="charge-head">${avatar(name, 'big')}<div><b>${esc(name)}</b><small>${s ? tagNum(s) + ' · ' : ''}${s ? (st.credit > 0 ? `Saldo: ${clases(st.credit)}` : 'Sin saldo') + (st.visits ? ` · vino ${U.ago(st.last)}` : '') : 'Alumna nueva'}</small></div></div>
+      html: `<div class="charge-head">${avatar(name, 'big', s)}<div><b>${esc(name)}</b><small>${s ? tagNum(s) + ' · ' : ''}${s ? (st.credit > 0 ? `Saldo: ${clases(st.credit)}` : 'Sin saldo') + (st.visits ? ` · vino ${U.ago(st.last)}` : '') : 'Alumna nueva'}</small></div></div>
         ${s ? '' : bdayField()}
         ${st.debt ? `<div class="notice err debtnote"><span>Ya debe ${money(st.debt)}</span><button type="button" id="paynow">Pagar</button></div>` : ''}
         <label class="owe"><div><b>Toma clase hoy</b><small id="clsub"></small></div><input type="checkbox" class="switch green" id="wc" ${cls ? 'checked' : ''}></label>
@@ -637,7 +639,7 @@
     let mode = 'todo';
     const read = (w) => round2(parseFloat($('#abono', w).value) || 0);
     const res = await modal({
-      html: `<div class="charge-head">${avatar(s.name, 'big')}<div><b>${esc(s.name)}</b><small>${tagNum(s)} · Debe ${money(st.debt)}${st.credit > 0 ? ` · saldo ${clases(st.credit)}` : ''}</small></div></div>
+      html: `<div class="charge-head">${avatar(s.name, 'big', s)}<div><b>${esc(s.name)}</b><small>${tagNum(s)} · Debe ${money(st.debt)}${st.credit > 0 ? ` · saldo ${clases(st.credit)}` : ''}</small></div></div>
         ${debtBreakdown(st)}
         <div class="seg" id="mode">${[['todo', `Todo ${money(st.debt)}`], ['anticipo', 'Anticipo'], ...(canPack ? [['semana', `Semana ${money(P().pricePack + prodDue)}`]] : [])].map(([k, l]) => `<button type="button" data-m="${k}">${l}</button>`).join('')}</div>
         <label class="field" id="abwrap"><span>¿Cuánto deja?</span><input id="abono" type="number" inputmode="decimal" min="0" max="${st.debt}" placeholder="$0"></label>
@@ -699,7 +701,7 @@
     const list = S().students.slice().sort((a, b) => a.name.localeCompare(b.name, 'es'));
     const r = await modal({
       title: slotLabel(sl),
-      html: list.length ? `<div class="pres">${list.map((s) => { const st = Store.stats(s.id); const sub = [came.has(s.id) ? '<span class="okt">Ya vino</span>' : null, st.credit > 0 ? `Saldo: ${clases(st.credit)}` : 'Sin saldo', st.debt ? `<span class="errt">debe ${money(st.debt)}</span>` : null].filter(Boolean).join(' · '); return `<button type="button" data-pk="${s.id}">${avatar(s.name)}<span class="who"><b>${esc(s.name)}</b><small>${tagNum(s)} · ${sub}</small></span></button>`; }).join('')}</div>` : '<p>Todavía no hay alumnas. Agrégalas con el buscador.</p>',
+      html: list.length ? `<div class="pres">${list.map((s) => { const st = Store.stats(s.id); const sub = [came.has(s.id) ? '<span class="okt">Ya vino</span>' : null, st.credit > 0 ? `Saldo: ${clases(st.credit)}` : 'Sin saldo', st.debt ? `<span class="errt">debe ${money(st.debt)}</span>` : null].filter(Boolean).join(' · '); return `<button type="button" data-pk="${s.id}">${avatar(s.name, '', s)}<span class="who"><b>${esc(s.name)}</b><small>${tagNum(s)} · ${sub}</small></span></button>`; }).join('')}</div>` : '<p>Todavía no hay alumnas. Agrégalas con el buscador.</p>',
       buttons: [{ label: 'Cerrar', cls: 'ghost', value: null }],
       onOpen: (w, close) => { $('.m-body', w).onclick = (e) => { const b = e.target.closest('[data-pk]'); if (b) close(b.dataset.pk); }; }
     });
@@ -722,7 +724,7 @@
     buttons.push({ label: 'Eliminar asistencia', cls: 'danger', value: 'del' });
     buttons.push({ label: 'Cerrar', cls: 'ghost', value: null });
     const act = await modal({
-      html: `<div class="charge-head">${avatar(s.name, 'big')}<div><b>${esc(s.name)}</b><small>${tagNum(s)} · ${U.longDate(a.date)} · ${hm12(a.time)}</small></div></div>
+      html: `<div class="charge-head">${avatar(s.name, 'big', s)}<div><b>${esc(s.name)}</b><small>${tagNum(s)} · ${U.longDate(a.date)} · ${hm12(a.time)}</small></div></div>
         <div class="kv"><span>Clase</span><b>${esc(attClass(a))}</b></div>
         ${a.units > 1 ? `<div class="kv"><span>Clases que tomó</span><b>${a.units}</b></div>` : ''}
         <div class="kv"><span>Estado</span><b class="${x.cls === 'err' ? 'errt' : 'okt'}">${x.cls === 'err' ? 'Debe ' + (x.total || x.txt) : x.txt + ' · ' + esc(x.sub)}</b></div>
@@ -776,7 +778,7 @@
         const sub = mode === 'hoy' ? owedSummary(st.owedToday.filter((o) => o.due > 0))
           : mode === 'antes' ? `${owedSummary(st.owedBefore.filter((o) => o.due > 0))} · desde el ${U.shortDate(st.owedBefore.find((o) => o.due > 0).date)}`
           : `${clases(st.visits)} · ${st.visits ? 'vino ' + U.ago(st.last) : 'sin clases'}`;
-        return `<li class="${mode ? 'payrow' : ''}"><button class="row" data-sid="${s.id}">${avatar(s.name)}<span class="who"><b>${esc(s.name)}</b><small>${tagNum(s)} · ${sub}</small></span>${right}</button>${mode ? `<button class="pay" data-collect="${s.id}">Pagar</button>` : ''}</li>`;
+        return `<li class="${mode ? 'payrow' : ''}"><button class="row" data-sid="${s.id}">${avatar(s.name, '', s)}<span class="who"><b>${esc(s.name)}</b><small>${tagNum(s)} · ${sub}</small></span>${right}</button>${mode ? `<button class="pay" data-collect="${s.id}">Pagar</button>` : ''}</li>`;
       };
       const card = (list, mode) => `<div class="card"><ul class="rows">${list.map((x) => row(x, mode)).join('')}</ul></div>`;
       let h = '';
@@ -827,7 +829,7 @@
     buttons.push({ label: 'Editar', value: 'edit' });
     buttons.push({ label: 'Cerrar', cls: 'ghost', value: null });
     const act = await modal({
-      html: `<div class="charge-head">${avatar(s.name, 'big')}<div><b>${esc(s.name)}</b><small>${tagNum(s)} · ${st.visits ? `Última vez: ${U.longDate(st.last)}` : 'Sin clases todavía'}${s.bday ? ` · cumple el ${bdayText(s.bday)}` : ''}</small></div></div>
+      html: `<div class="charge-head">${avatar(s.name, 'big', s)}<div><b>${esc(s.name)}</b><small>${tagNum(s)} · ${st.visits ? `Última vez: ${U.longDate(st.last)}` : 'Sin clases todavía'}${s.bday ? ` · cumple el ${bdayText(s.bday)}` : ''}</small></div></div>
         <div class="stats"><div><b class="num">${st.credit}</b><small>saldo (clases)</small></div><div><b class="num">${st.visits}</b><small>asistencias</small></div><div><b class="num" style="color:${st.debt ? 'var(--err)' : 'inherit'}">${money(st.debt)}</b><small>debe</small></div></div>
         ${st.debt ? debtBreakdown(st) : ''}
         ${!st.debt && st.abono > 0 ? `<div class="pv ok">Tiene <b>${money(st.abono)}</b> a favor: se descuenta de lo próximo que deba.</div>` : ''}
@@ -957,7 +959,7 @@
       onOpen: (w, close) => {
         const draw = () => {
           const res = Store.search(q, 6);
-          let h = res.map(({ s, st }) => `<button type="button" data-pk="${s.id}">${avatar(s.name)}<span class="who"><b>${highlightMatch(s.name, q)}</b><small>${tagNum(s)} · ${st.debt ? `debe ${money(st.debt)}` : st.credit > 0 ? `saldo ${clases(st.credit)}` : 'sin saldo'}</small></span></button>`).join('');
+          let h = res.map(({ s, st }) => `<button type="button" data-pk="${s.id}">${avatar(s.name, '', s)}<span class="who"><b>${highlightMatch(s.name, q)}</b><small>${tagNum(s)} · ${st.debt ? `debe ${money(st.debt)}` : st.credit > 0 ? `saldo ${clases(st.credit)}` : 'sin saldo'}</small></span></button>`).join('');
           if (q.trim().length >= 2 && !isNum(q)) h += `<button type="button" data-pnew="1"><span class="av new">${ICON.plus}</span><span class="who"><b>Agregar ${Store.exactName(q) ? 'otra ' : ''}“${esc(U.cleanName(q))}”</b><small>${Store.exactName(q) ? 'Otra persona con el mismo nombre' : 'Alumna nueva'}</small></span></button>`;
           $('#pres', w).innerHTML = h || (q ? '<p class="hint">No hay alumnas con ese nombre.</p>' : '<p class="hint">Escribe 2 letras del nombre.</p>');
         };
@@ -1141,11 +1143,11 @@
     ]);
     if (rKind === 'dia') {
       const l = cur.incomeList;
-      $('#daylist').innerHTML = l.length ? `<ul class="rows">${l.map((x) => { const who = x.sid ? (Store.student(x.sid) || { name: '—' }).name : x.sub; return `<li><div class="row static">${x.sid ? avatar(who) : `<span class="av sq ${x.kind}">${esc(ini2(who))}</span>`}<span class="who"><b>${esc(who)}</b><small>${x.sid ? tagNum(Store.student(x.sid)) + ' · ' : ''}${hm12(x.time)} · ${esc(x.sub)}${x.qty > 1 ? ' × ' + x.qty : ''}</small></span><span class="amt num">${money(x.amount)}</span></div></li>`; }).join('')}</ul>` : '<p class="hint">No hubo movimientos este día.</p>';
+      $('#daylist').innerHTML = l.length ? `<ul class="rows">${l.map((x) => { const who = x.sid ? (Store.student(x.sid) || { name: '—' }).name : x.sub; return `<li><div class="row static">${x.sid ? avatar(who, '', Store.student(x.sid)) : `<span class="av sq ${x.kind}">${esc(ini2(who))}</span>`}<span class="who"><b>${esc(who)}</b><small>${x.sid ? tagNum(Store.student(x.sid)) + ' · ' : ''}${hm12(x.time)} · ${esc(x.sub)}${x.qty > 1 ? ' × ' + x.qty : ''}</small></span><span class="amt num">${money(x.amount)}</span></div></li>`; }).join('')}</ul>` : '<p class="hint">No hubo movimientos este día.</p>';
     } else {
       const top = Reports.top(per.start, per.end, 5);
       const mx = top.length ? top[0].visits : 1;
-      $('#rank').innerHTML = top.length ? top.map(({ s, visits }) => `<li>${avatar(s.name)}<div class="bar-bg"><span>${esc(s.name)} ${tagNum(s)}</span><i style="width:${(visits / mx) * 100}%"></i></div><b>${U.plural(visits, 'clase', 'clases')}</b></li>`).join('') : '<p class="hint">Sin clases en este periodo.</p>';
+      $('#rank').innerHTML = top.length ? top.map(({ s, visits }) => `<li>${avatar(s.name, '', s)}<div class="bar-bg"><span>${esc(s.name)} ${tagNum(s)}</span><i style="width:${(visits / mx) * 100}%"></i></div><b>${U.plural(visits, 'clase', 'clases')}</b></li>`).join('') : '<p class="hint">Sin clases en este periodo.</p>';
     }
     $('#exp').innerHTML = cur.expenseList.length ? `<ul class="rows">${cur.expenseList.map((e) => `<li><button class="row" data-eid="${e.id}" style="min-height:52px;padding:8px 2px"><span class="who"><b>${esc(e.concept)}</b><small>${U.shortDate(e.date)}</small></span><span class="amt num" style="color:var(--orange)">−${money(e.amount)}</span></button></li>`).join('')}</ul>` : '<p class="hint">Sin gastos en este periodo.</p>';
     $('#exp').onclick = async (e) => {

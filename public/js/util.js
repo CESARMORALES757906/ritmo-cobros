@@ -47,7 +47,7 @@ const U = (() => {
     .join(' ');
   const initials = (name) => name.split(' ').filter(Boolean).slice(0, 2).map((w) => w[0]).join('').toUpperCase();
   const AVATAR = ['#f472b6', '#c084fc', '#fb923c', '#38bdf8', '#34d399', '#f87171', '#a78bfa', '#facc15', '#2dd4bf', '#fb7185'];
-  const avatarColor = (name) => { let h = 0; for (const c of norm(name)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return AVATAR[h % AVATAR.length]; };
+  const avatarColor = (name, skip = 0) => { let h = 0; for (const c of norm(name)) h = (h * 31 + c.charCodeAt(0)) >>> 0; return AVATAR[(h + skip) % AVATAR.length]; };
   const plural = (n, a, b) => `${n} ${n === 1 ? a : b}`;
 
   return { pad, key, toDate, addDays, diffDays, weekStart, monthStart, monthEnd, addMonths, time, dmy, longDate, shortDate, monthName, weekdayShort, ago, cap, money, moneyShort, norm, esc, cleanName, initials, avatarColor, plural };
