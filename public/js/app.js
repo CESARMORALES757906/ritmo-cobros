@@ -368,7 +368,7 @@
         <div class="section"><h2>Cobrar al final de la clase</h2><span class="small">${debtors.length ? money(owedToday) : ''}</span></div>
         ${debtors.length ? `<div class="card due"><ul class="rows">${debtors.map(({ s, st }) => `<li class="payrow"><button class="row" data-collect="${s.id}">${avatar(s.name)}
             <span class="who"><b>${esc(s.name)}</b><small>${esc(owedSummary(due(st.owedToday)))}${st.debtBefore ? ` · <span class="errt">antes ${money(st.debtBefore)}</span>` : ''}</small></span>
-            <span class="amt num err">${money(st.debtToday)}</span></button><button class="pay" data-collect="${s.id}">Pagar</button></li>`).join('')}</ul></div>`
+            <span class="amt num err">${money(st.debtToday)}${st.debtBefore ? '<small>hoy</small>' : ''}</span></button><button class="pay" data-collect="${s.id}">Pagar</button></li>`).join('')}</ul></div>`
           : `<div class="card okcard"><b>Nadie debe nada de hoy</b>${atts.length ? 'Todas pagaron o usaron su saldo.' : 'Cuando alguien venga sin saldo o se lleve algo sin pagar, aparecerá aquí.'}</div>`}
         <div class="section"><h2>Asistencia de hoy</h2><span class="small">${atts.length ? U.plural(atts.length, 'alumna', 'alumnas') : ''}</span></div>
         <div id="list">${atts.length ? `<div class="card"><ul class="rows">${atts.map((a) => attRow(a, today)).join('')}</ul></div>`
@@ -446,6 +446,11 @@
   function attState(a) {
     const st = Store.stats(a.sid);
     const o = st.owedList.find((x) => x.id === a.id);
+    // si hoy debe algo (clase o productos) se muestra el mismo total que en "Cobrar al final"
+    if (a.date === U.key() && st.debtToday > 0) {
+      const newest = Store.attsOn(a.date).find((x) => x.sid === a.sid).id === a.id; // el monto sale una sola vez
+      return { cls: 'err', txt: newest ? money(st.debtToday) : 'Debe', sub: newest ? 'debe' : '', total: money(st.debtToday) };
+    }
     if (o && o.due > 0) return { cls: 'err', txt: money(o.due), sub: 'debe' };
     if (o || st.settled.has(a.id)) return { cls: 'ok', txt: 'Pagó', sub: 'anticipo' };
     const paidBy = st.pays.find((p) => !p.abono && p.items.includes(a.id)) || st.buys.find((b) => b.cover.includes(a.id));
@@ -717,7 +722,7 @@
       html: `<div class="charge-head">${avatar(s.name, 'big')}<div><b>${esc(s.name)}</b><small>${U.longDate(a.date)} · ${hm12(a.time)}</small></div></div>
         <div class="kv"><span>Clase</span><b>${esc(attClass(a))}</b></div>
         ${a.units > 1 ? `<div class="kv"><span>Clases que tomó</span><b>${a.units}</b></div>` : ''}
-        <div class="kv"><span>Estado</span><b class="${x.cls === 'err' ? 'errt' : 'okt'}">${x.cls === 'err' ? 'Debe ' + x.txt : x.txt + ' · ' + esc(x.sub)}</b></div>
+        <div class="kv"><span>Estado</span><b class="${x.cls === 'err' ? 'errt' : 'okt'}">${x.cls === 'err' ? 'Debe ' + (x.total || x.txt) : x.txt + ' · ' + esc(x.sub)}</b></div>
         <div class="kv"><span>Saldo actual</span><b>${clases(st.credit)}</b></div>
         ${a.by ? `<div class="kv"><span>Anotó</span><b>${esc(a.by)}</b></div>` : ''}`,
       buttons
