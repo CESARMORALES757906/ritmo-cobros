@@ -101,7 +101,7 @@ const Excel = (() => {
     const today = U.key();
     const end = span.end > today ? span.end : today;
     const wb = new ExcelJS.Workbook();
-    wb.creator = 'Ritmo';
+    wb.creator = 'OnlyDance';
     wb.created = new Date();
     const sub = `Del ${U.dmy(span.start)} al ${U.dmy(end)} · Generado el ${U.dmy(today)} a las ${U.time()}`;
     const P = st.settings;
@@ -109,7 +109,7 @@ const Excel = (() => {
     // ---------- 1. Resumen ----------
     const ws = wb.addWorksheet('Resumen', { properties: { tabColor: { argb: C.fuchsia } } });
     widths(ws, [22, 12, 13, 14, 13, 13, 14, 14, 14, 11]);
-    title(ws, 'Ritmo · Reporte de ingresos', sub, 10);
+    title(ws, 'OnlyDance · Reporte de ingresos', sub, 10);
     const cur = Reports.summary(U.monthStart(today), U.monthEnd(today), st);
     const owedAll = Reports.owedTotal();
     [['Ingresos del mes', cur.income, C.fuchsia], ['Gastos del mes', cur.expenses, C.orange], ['Ganancia del mes', cur.profit, cur.profit < 0 ? C.red : C.green], ['Te deben (hoy)', owedAll, C.red]]

@@ -268,7 +268,7 @@
     document.body.classList.add('welcome-on');
     app.innerHTML = `<div class="welcome">
       <div class="logo-big">${ICON.wave}</div>
-      <h1>Ritmo</h1>
+      <h1>OnlyDance</h1>
       <p>${again ? 'Entra de nuevo para seguir guardando en el servidor.' : 'Los cobros de tu estudio, desde cualquier lado.'}</p>
       <form class="login" id="login" autocomplete="on">
         <label><span>Usuario</span><input name="username" id="lu" autocomplete="username" autocapitalize="none" spellcheck="false" required value="${again && Store.me ? esc(Store.me.username) : ''}"></label>
@@ -351,7 +351,7 @@
     const curIsNow = cur && Store.mins(now) >= Store.mins(cur.start) - 45 && Store.mins(now) <= Store.mins(cur.end) + 30;
     const soldToday = S().sales.filter((x) => x.date === today).reduce((t, x) => t + x.qty, 0);
 
-    app.innerHTML = `${header('<span class="logo">Ritmo</span>', U.longDate(today))}
+    app.innerHTML = `${header('<span class="logo">OnlyDance</span>', U.longDate(today))}
       <div class="wrap">
         <div id="banners"></div>
         <div class="hero">
@@ -702,12 +702,27 @@
     const list = S().students.slice().sort((a, b) => a.name.localeCompare(b.name, 'es'));
     const r = await modal({
       title: slotLabel(sl),
-      html: list.length ? `<div class="pres">${list.map((s) => { const st = Store.stats(s.id); const sub = [came.has(s.id) ? '<span class="okt">Ya vino</span>' : null, st.credit > 0 ? `Saldo: ${clases(st.credit)}` : 'Sin saldo', st.debt ? `<span class="errt">debe ${money(st.debt)}</span>` : null].filter(Boolean).join(' · '); return `<button type="button" data-pk="${s.id}">${avatar(s.name, '', s)}<span class="who"><b>${esc(s.name)}</b><small>${tagNum(s)} · ${sub}</small></span></button>`; }).join('')}</div>` : '<p>Todavía no hay alumnas. Agrégalas con el buscador.</p>',
+      html: `<div class="search inmodal rs">${ICON.search}<input id="rq" type="search" placeholder="Buscar o agregar alumna…" autocomplete="off" autocapitalize="words"></div><div class="pres" id="rl"></div>`,
       buttons: [{ label: 'Cerrar', cls: 'ghost', value: null }],
-      onOpen: (w, close) => { $('.m-body', w).onclick = (e) => { const b = e.target.closest('[data-pk]'); if (b) close(b.dataset.pk); }; }
+      onOpen: (w, close) => {
+        let q = '';
+        const row = (s) => { const st = Store.stats(s.id); const sub = [came.has(s.id) ? '<span class="okt">Ya vino</span>' : null, st.credit > 0 ? `Saldo: ${clases(st.credit)}` : 'Sin saldo', st.debt ? `<span class="errt">debe ${money(st.debt)}</span>` : null].filter(Boolean).join(' · '); return `<button type="button" data-pk="${s.id}">${avatar(s.name, '', s)}<span class="who"><b>${esc(s.name)}</b><small>${tagNum(s)} · ${sub}</small></span></button>`; };
+        const draw = () => {
+          const name = U.cleanName(q);
+          const found = name ? Store.search(q, 50).map((x) => x.s) : list;
+          let h = found.map(row).join('');
+          if (!isNum(q) && name.length >= 2) h += `<button type="button" data-pnew="1"><span class="av new">${ICON.plus}</span><span class="who"><b>Agregar ${Store.exactName(name) ? 'otra ' : ''}“${esc(name)}”</b><small>${Store.exactName(name) ? 'Otra persona con el mismo nombre' : 'Alumna nueva'}</small></span></button>`;
+          $('#rl', w).innerHTML = h || `<p class="hint">${name ? 'No hay alumnas con ese nombre.' : 'Todavía no hay alumnas. Escribe un nombre para agregarla.'}</p>`;
+        };
+        const i = $('#rq', w);
+        i.addEventListener('input', () => { q = i.value; draw(); });
+        i.addEventListener('keydown', (e) => { if (e.key === 'Enter') { const b = $('#rl button', w); if (b) b.click(); } });
+        $('#rl', w).onclick = (e) => { const b = e.target.closest('button'); if (b) close(b.dataset.pk ? { sid: b.dataset.pk } : { newName: U.cleanName(q) }); };
+        draw();
+      }
     });
     if (!r) return;
-    const done = await registerSheet(r, null, { slotId });
+    const done = await registerSheet(r.sid || null, r.newName || null, { slotId });
     if (done) { highlight = done.att || null; render(); }
   }
 
@@ -1179,7 +1194,7 @@
 
   function exportReport(per = Reports.period('mes', U.key())) {
     if (!Reports.span()) return info('Aún no hay datos', '<p>Cuando haya asistencias o ventas podrás exportar tu reporte.</p>');
-    const name = `Ritmo_${per.kind === 'dia' ? per.start : per.kind === 'semana' ? 'semana_' + per.start : per.start.slice(0, 7)}`;
+    const name = `OnlyDance_${per.kind === 'dia' ? per.start : per.kind === 'semana' ? 'semana_' + per.start : per.start.slice(0, 7)}`;
     return deliver(() => Excel.build(), () => Pdf.build(per), name, 'Reporte listo');
   }
 
@@ -1211,7 +1226,7 @@
         ${isStandalone() ? '' : `<div class="section"><h2>Instalar</h2></div><div class="card"><div class="set">${isIOS
           ? '<ol class="how"><li>Ábrela en Safari</li><li>Toca Compartir</li><li>Elige “Agregar a inicio”</li></ol>'
           : '<ol class="how"><li>Ábrela en Chrome</li><li>Toca ⋮</li><li>Elige “Instalar app”</li></ol>'}</div></div>`}
-        <p class="small" style="text-align:center;color:var(--muted);margin:22px 0">Ritmo · versión ${esc(self.APP_VERSION)}<br>Tus datos se guardan en el servidor y en este celular.</p>
+        <p class="small" style="text-align:center;color:var(--muted);margin:22px 0">OnlyDance · versión ${esc(self.APP_VERSION)}<br>Tus datos se guardan en el servidor y en este celular.</p>
       </div>`;
     const set = (k, v) => Store.act('settings', { [k]: v });
     app.querySelector('.wrap').addEventListener('click', async (e) => {

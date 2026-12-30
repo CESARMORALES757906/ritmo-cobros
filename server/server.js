@@ -132,7 +132,7 @@ async function api(req, res, url) {
 
   // Respaldo descargable (todo lo que se ha hecho, en JSON)
   if (p === '/api/respaldo' && req.method === 'GET') {
-    const name = `Ritmo_respaldo_${new Date().toLocaleDateString('sv-SE')}.json`;
+    const name = `OnlyDance_respaldo_${new Date().toLocaleDateString('sv-SE')}.json`;
     return send(res, 200, JSON.stringify({ app: 'ritmo', exported: new Date().toISOString(), epoch: getMeta('epoch'), ops: ops.all() }), {
       'Content-Type': 'application/json; charset=utf-8', 'Content-Disposition': `attachment; filename="${name}"`
     });
@@ -174,7 +174,7 @@ const server = http.createServer(async (req, res) => {
   }
 });
 
-server.listen(PORT, () => log(`Ritmo escuchando en el puerto ${PORT} · ${users.list().length} usuario(s) · ${ops.count()} cambios`));
+server.listen(PORT, () => log(`OnlyDance escuchando en el puerto ${PORT} · ${users.list().length} usuario(s) · ${ops.count()} cambios`));
 
 // Respaldo al arrancar y cada 24 h; limpieza de sesiones viejas
 const daily = () => { try { log('respaldo', backup()); sessions.prune(); } catch (e) { log('respaldo falló', e.message); } };

@@ -17,7 +17,7 @@ const Seed = (() => {
     [2, '19:00', '20:00', 'i2'], [4, '19:00', '20:00', 'i2'], [2, '08:00', '09:00', 'i3'], [4, '08:00', '09:00', 'i3'], [6, '09:00', '10:00', 'i3']];
   const ITEMS = [
     ['b1', 'bebidas', 'Agua 600 ml', 15, 48], ['b2', 'bebidas', 'Electrolit', 35, 24], ['b3', 'bebidas', 'Gatorade', 30, 18], ['b4', 'bebidas', 'Café americano', 25, 0],
-    ['p1', 'productos', 'Playera Ritmo', 250, 20, 'Playeras'], ['p2', 'productos', 'Mayones', 350, 12, 'Mayones'], ['p3', 'productos', 'Toalla', 120, 15, 'Accesorios'], ['p4', 'productos', 'Termo', 180, 6, 'Accesorios'], ['p5', 'productos', 'Calcetas', 80, 10, 'Calcetas']
+    ['p1', 'productos', 'Playera OnlyDance', 250, 20, 'Playeras'], ['p2', 'productos', 'Mayones', 350, 12, 'Mayones'], ['p3', 'productos', 'Toalla', 120, 15, 'Accesorios'], ['p4', 'productos', 'Termo', 180, 6, 'Accesorios'], ['p5', 'productos', 'Calcetas', 80, 10, 'Calcetas']
   ];
 
   // Números al azar pero siempre iguales (para que la demo se vea igual cada vez)

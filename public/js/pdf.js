@@ -22,7 +22,7 @@ const Pdf = (() => {
 
     // Encabezado con degradado
     for (let i = 0; i < 60; i++) { fillC(lerp(FU, OR, i / 59)); doc.rect((W / 60) * i, 0, W / 60 + 0.3, 30, 'F'); }
-    font(22, 'bold', [255, 255, 255]); doc.text('Ritmo · Reporte', M, 14);
+    font(22, 'bold', [255, 255, 255]); doc.text('OnlyDance · Reporte', M, 14);
     font(11, 'normal', [255, 255, 255]); doc.text(`${per.label}  ·  generado el ${U.dmy(today)} a las ${U.time()}`, M, 22);
     y = 40;
 
@@ -116,7 +116,7 @@ const Pdf = (() => {
     for (let p = 1; p <= pages; p++) {
       doc.setPage(p);
       font(8, 'normal', MU);
-      doc.text(`Ritmo · ${per.label}`, M, 292);
+      doc.text(`OnlyDance · ${per.label}`, M, 292);
       doc.text(`Página ${p} de ${pages}`, W - M, 292, { align: 'right' });
     }
     return doc.output('blob');

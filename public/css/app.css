@@ -431,3 +431,5 @@ button.cl { border: 0; cursor: pointer; font: 650 13px/1.4 inherit; font-family:
 .modal .m-head.bare { height: 0; padding: 0; justify-content: flex-end; align-items: flex-start; top: 0; }
 .modal .m-head.bare + .m-body .charge-head { padding-right: 52px; }
 .modal .m-head.bare + .m-body > p:first-child { padding-right: 52px; }
+.modal .search.rs { position: sticky; top: 46px; z-index: 2; background: var(--card); padding-bottom: 6px; margin-top: 0; }
+.modal .search.rs svg { top: 15px; }
