@@ -338,10 +338,10 @@
         <div>Inventario de bebidas y ropa</div>
         <div>Excel y PDF de tus cuentas</div>
       </div>
-      <button class="btn big light" id="demo">Ver con datos de ejemplo</button>
+      ${Store.me.role === 'user' ? '' : '<button class="btn big light" id="demo">Ver con datos de ejemplo</button>'}
       <button class="btn big clear" id="empty">Empezar desde cero</button>
     </div>`;
-    $('#demo').onclick = () => loadDemo(false);
+    if ($('#demo')) $('#demo').onclick = () => loadDemo(false);
     $('#empty').onclick = () => { localStorage.setItem('ritmo.welcomed', '1'); document.body.classList.remove('welcome-on'); go('hoy'); };
   }
 
@@ -1236,6 +1236,7 @@
   function drawUsers() {
     const box = $('#usersbox');
     if (!box) return;
+    $('#datosbox').hidden = !team; // borrar todo / ejemplo: solo dueño
     if (!team) { box.innerHTML = ''; return; }
     box.innerHTML = `<div class="section"><h2>Usuarios</h2><span class="small">${team.users.length} de ${team.max}</span></div><div class="card"><ul class="rows">${team.users.map((u) => `<li class="payrow"><div class="row static"><span class="who"><b>${esc(u.name)}</b><small>${esc(u.username)}${u.role === 'owner' ? ' · dueño' : ''}</small></span></div>${u.role === 'user' ? `<button class="pay quit" data-quit="${esc(u.username)}">Quitar</button>` : ''}</li>`).join('')}</ul><div class="set"><button class="btn block" id="adduser">Añadir usuario</button></div></div>`;
     $('#adduser').onclick = userForm;
@@ -1295,10 +1296,12 @@
         <div class="section"><h2>Cuenta</h2></div>
         <div class="card"><div class="set"><h3>${esc(Store.me.name)}</h3><p>Usuario: ${esc(Store.me.username)} · ${Sync.status === 'ok' ? 'todo guardado en el servidor' : Store.pending.length ? U.plural(Store.pending.length, 'cambio sin subir', 'cambios sin subir') : 'sin conexión'}</p><button class="btn block" id="passwd">Cambiar mi contraseña</button><button class="btn block" id="logout" style="margin-top:8px">Cerrar sesión</button></div></div>
         <div id="usersbox"></div>
+        <div id="datosbox" hidden>
         <div class="section"><h2>Datos</h2></div>
         <div class="card">
           <div class="set"><h3>Datos de ejemplo</h3><p>Borra todo y carga 2 meses de clases inventadas.</p><button class="btn block" id="demo">Cargar ejemplo</button></div>
           <div class="set"><h3>Borrar todo</h3><p>Deja la app vacía para empezar a usarla de verdad. Se borra para todos los usuarios.</p><button class="btn danger block" id="wipe">Borrar todos los datos</button></div>
+        </div>
         </div>
         ${isStandalone() ? '' : `<div class="section"><h2>Instalar</h2></div><div class="card"><div class="set">${isIOS
           ? '<ol class="how"><li>Ábrela en Safari</li><li>Toca Compartir</li><li>Elige “Agregar a inicio”</li></ol>'

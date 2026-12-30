@@ -92,7 +92,7 @@ async function api(req, res, url) {
     fails.delete(ip);
     const token = sessions.create(u.id);
     log('login', u.username, ip);
-    return send(res, 200, { user: { username: u.username, name: u.name }, epoch: getMeta('epoch') }, { 'Set-Cookie': sessionCookie(req, token, 365 * 86400) });
+    return send(res, 200, { user: { username: u.username, name: u.name, role: u.role }, epoch: getMeta('epoch') }, { 'Set-Cookie': sessionCookie(req, token, 365 * 86400) });
   }
 
   const token = cookies(req)[COOKIE];
@@ -104,7 +104,7 @@ async function api(req, res, url) {
     return send(res, 200, { ok: true }, { 'Set-Cookie': sessionCookie(req, '', 0) });
   }
 
-  if (p === '/api/me' && req.method === 'GET') return send(res, 200, { user: { username: me.username, name: me.name }, epoch: getMeta('epoch') });
+  if (p === '/api/me' && req.method === 'GET') return send(res, 200, { user: { username: me.username, name: me.name, role: me.role }, epoch: getMeta('epoch') });
 
   // Cambiar mi propia contraseña
   if (p === '/api/password' && req.method === 'POST') {
@@ -162,6 +162,7 @@ async function api(req, res, url) {
 
   // Borrar todo (pasar de ejemplo a datos reales). Pide escribir BORRAR.
   if (p === '/api/reset' && req.method === 'POST') {
+    if (me.role !== 'owner' && me.role !== 'support') return send(res, 403, { error: 'Solo el dueño puede borrar los datos' });
     const body = await readBody(req);
     if (body.confirm !== 'BORRAR') return send(res, 400, { error: 'Falta confirmar' });
     try { backup(); } catch (e) { log('respaldo antes de borrar falló', e.message); }
