@@ -7,3 +7,9 @@ const edit = (f, re, rep) => { const p = path.join(root, f); const t = fs.readFi
 edit('public/js/config.js', /self\.APP_VERSION = '[^']+';/, `self.APP_VERSION = '${v}';`);
 edit('public/sw.js', /const SW_BUILD = '[^']+';/, `const SW_BUILD = '${v}';`);
 console.log('Versión', v);
+
+// Seguro: si un archivo de la lista no existe, los celulares no pueden actualizarse.
+global.self = {};
+require(path.join(root, 'public/js/config.js'));
+const faltan = self.APP_ASSETS.filter((a) => a !== './' && !fs.existsSync(path.join(root, 'public', a)));
+if (faltan.length) { console.error('NO PUBLIQUES. Están en APP_ASSETS pero no existen:', faltan.join(', ')); process.exit(1); }
