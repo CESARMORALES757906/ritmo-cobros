@@ -173,6 +173,7 @@
   let wasOffline = false;
   Sync.on((st) => {
     if (st === 'offline' || st === 'auth') wasOffline = true;
+    if (st === 'auth' && Store.me && !Store.pending.length) { team = null; Store.forget(); return; }
     drawNet();
   });
   Sync.onSaved = () => { if (wasOffline) { wasOffline = false; toast('Listo: los cambios se guardaron en el servidor'); } };
@@ -1226,6 +1227,53 @@
     return deliver(() => Excel.build(), () => Pdf.build(per), name, 'Reporte listo');
   }
 
+  // ================= Usuarios y contraseña =================
+  let team = null; // { users, max } — solo lo recibe el dueño
+  async function loadUsers() {
+    try { team = await Sync.call('/api/users'); } catch (e) { if (e.status === 403 || e.status === 401) team = null; }
+    drawUsers();
+  }
+  function drawUsers() {
+    const box = $('#usersbox');
+    if (!box) return;
+    if (!team) { box.innerHTML = ''; return; }
+    box.innerHTML = `<div class="section"><h2>Usuarios</h2><span class="small">${team.users.length} de ${team.max}</span></div><div class="card"><ul class="rows">${team.users.map((u) => `<li class="payrow"><div class="row static"><span class="who"><b>${esc(u.name)}</b><small>${esc(u.username)}${u.role === 'owner' ? ' · dueño' : ''}</small></span></div>${u.role === 'user' ? `<button class="pay quit" data-quit="${esc(u.username)}">Quitar</button>` : ''}</li>`).join('')}</ul><div class="set"><button class="btn block" id="adduser">Añadir usuario</button></div></div>`;
+    $('#adduser').onclick = userForm;
+    box.querySelectorAll('[data-quit]').forEach((b) => { b.onclick = async () => {
+      const u = team && team.users.find((x) => x.username === b.dataset.quit);
+      if (!u || !(await confirmBox('¿Quitar usuario?', `<p><b>${esc(u.name)}</b> ya no podrá entrar. Lo que anotó se queda.</p>`, 'Quitar', true))) return;
+      try { team = await Sync.call('/api/users/remove', { username: u.username }); toast('Usuario quitado'); } catch (e) { toast(netMsg(e)); }
+      drawUsers();
+    }; });
+  }
+  const netMsg = (e) => (e.status && e.status < 500 ? e.message : 'Para esto necesitas internet');
+  const field = (label, id, type, extra = '') => `<label class="field"><span>${label}</span><input id="${id}" type="${type}" autocapitalize="none" autocorrect="off" spellcheck="false" ${extra}></label>`;
+  async function userForm() {
+    if (team && team.users.length >= team.max) return info('No caben más usuarios', `<p>Ya hay ${team.max} usuarios. Quita uno para agregar otro.</p>`);
+    await modal({
+      title: 'Añadir usuario',
+      html: field('Nombre', 'un', 'text', 'autocomplete="off" autocapitalize="words"') + field('Usuario para entrar', 'uu', 'text', 'autocomplete="off" placeholder="sin espacios ni acentos"') + field('Contraseña (mínimo 8)', 'up', 'text', 'autocomplete="off"') + '<p class="errt" id="uerr"></p>',
+      buttons: [{ label: 'Guardar', cls: 'primary', value: async (w) => {
+        try {
+          team = await Sync.call('/api/users', { name: $('#un', w).value, username: $('#uu', w).value, password: $('#up', w).value });
+          drawUsers(); toast('Usuario agregado'); return true;
+        } catch (e) { $('#uerr', w).textContent = netMsg(e); return false; }
+      } }, { label: 'Cancelar', cls: 'ghost', value: null }]
+    });
+  }
+  async function passwordSheet() {
+    await modal({
+      title: 'Cambiar mi contraseña',
+      html: field('Contraseña actual', 'pc0', 'password', 'autocomplete="current-password"') + field('Nueva (mínimo 8)', 'pn1', 'password', 'autocomplete="new-password"') + field('Repite la nueva', 'pn2', 'password', 'autocomplete="new-password"') + '<p class="errt" id="perr"></p>',
+      buttons: [{ label: 'Cambiar', cls: 'primary', value: async (w) => {
+        const a = $('#pn1', w).value;
+        if (a !== $('#pn2', w).value) { $('#perr', w).textContent = 'Las dos contraseñas nuevas no son iguales'; return false; }
+        try { await Sync.call('/api/password', { current: $('#pc0', w).value, password: a }); toast('Contraseña cambiada'); return true; }
+        catch (e) { $('#perr', w).textContent = netMsg(e); return false; }
+      } }, { label: 'Cancelar', cls: 'ghost', value: null }]
+    });
+  }
+
   // ================= Ajustes =================
   function viewSettings() {
     const st = P();
@@ -1245,11 +1293,12 @@
         <div class="section"><h2>Respaldo</h2></div>
         <div class="card"><div class="set"><p>Descarga todo lo que se ha capturado (por si acaso). El servidor también guarda una copia diaria.</p><a class="btn block" href="/api/respaldo" download>Descargar respaldo</a></div></div>
         <div class="section"><h2>Cuenta</h2></div>
-        <div class="card"><div class="set"><h3>${esc(Store.me.name)}</h3><p>Usuario: ${esc(Store.me.username)} · ${Sync.status === 'ok' ? 'todo guardado en el servidor' : Store.pending.length ? U.plural(Store.pending.length, 'cambio sin subir', 'cambios sin subir') : 'sin conexión'}</p><button class="btn block" id="logout">Cerrar sesión</button></div></div>
+        <div class="card"><div class="set"><h3>${esc(Store.me.name)}</h3><p>Usuario: ${esc(Store.me.username)} · ${Sync.status === 'ok' ? 'todo guardado en el servidor' : Store.pending.length ? U.plural(Store.pending.length, 'cambio sin subir', 'cambios sin subir') : 'sin conexión'}</p><button class="btn block" id="passwd">Cambiar mi contraseña</button><button class="btn block" id="logout" style="margin-top:8px">Cerrar sesión</button></div></div>
+        <div id="usersbox"></div>
         <div class="section"><h2>Datos</h2></div>
         <div class="card">
           <div class="set"><h3>Datos de ejemplo</h3><p>Borra todo y carga 2 meses de clases inventadas.</p><button class="btn block" id="demo">Cargar ejemplo</button></div>
-          <div class="set"><h3>Borrar todo</h3><p>Deja la app vacía para empezar a usarla de verdad. Se borra para los dos dueños.</p><button class="btn danger block" id="wipe">Borrar todos los datos</button></div>
+          <div class="set"><h3>Borrar todo</h3><p>Deja la app vacía para empezar a usarla de verdad. Se borra para todos los usuarios.</p><button class="btn danger block" id="wipe">Borrar todos los datos</button></div>
         </div>
         ${isStandalone() ? '' : `<div class="section"><h2>Instalar</h2></div><div class="card"><div class="set">${isIOS
           ? '<ol class="how"><li>Ábrela en Safari</li><li>Toca Compartir</li><li>Elige “Agregar a inicio”</li></ol>'
@@ -1270,6 +1319,9 @@
       if (b.dataset.step === 'ad') set('archiveDays', Math.max(7, Math.min(120, st.archiveDays + d)));
       if (b.dataset.step === 'ls') set('lowStock', Math.max(1, Math.min(50, st.lowStock + d)));
     });
+    $('#passwd').onclick = passwordSheet;
+    drawUsers();
+    loadUsers();
     $('#logout').onclick = async () => {
       const n = Store.pending.length;
       if (!(await confirmBox('¿Cerrar sesión?', n ? `<p><b>Ojo:</b> hay ${U.plural(n, 'cambio', 'cambios')} que no se ha subido al servidor y se perderían. Mejor espera a tener internet.</p>` : '<p>Para volver a entrar necesitarás tu usuario y contraseña.</p>', 'Cerrar sesión', !!n))) return;
@@ -1278,7 +1330,7 @@
     };
     $('#demo').onclick = () => loadDemo(true);
     $('#wipe').onclick = async () => {
-      if (!(await confirmBox('¿Borrar todo?', '<p>Se borrarán alumnas, asistencias, saldo, instructores, inventario y gastos <b>del servidor</b>, para los dos dueños. El servidor guarda un respaldo antes de borrar.</p>', 'Borrar todo', true))) return;
+      if (!(await confirmBox('¿Borrar todo?', '<p>Se borrarán alumnas, asistencias, saldo, instructores, inventario y gastos <b>del servidor</b>, para todos los usuarios. El servidor guarda un respaldo antes de borrar.</p>', 'Borrar todo', true))) return;
       try {
         await Sync.reset();
         await Sync.now();

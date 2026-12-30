@@ -39,6 +39,8 @@ db.exec(`
   );
   CREATE TABLE IF NOT EXISTS meta (k TEXT PRIMARY KEY, v TEXT NOT NULL);
 `);
+// role: 'owner' (dueño, administra usuarios) · 'support' (no sale en la lista ni cuenta) · 'user'
+if (!db.prepare('PRAGMA table_info(users)').all().some((c) => c.name === 'role')) db.exec("ALTER TABLE users ADD COLUMN role TEXT NOT NULL DEFAULT 'user'");
 
 const now = () => new Date().toISOString();
 const getMeta = (k) => { const r = db.prepare('SELECT v FROM meta WHERE k = ?').get(k); return r ? r.v : null; };
@@ -62,7 +64,8 @@ const DUMMY = hashPassword(crypto.randomBytes(8).toString('hex'));
 
 const users = {
   byName: (username) => db.prepare('SELECT * FROM users WHERE username = ?').get(String(username).toLowerCase().trim()),
-  list: () => db.prepare('SELECT id, username, name, created FROM users ORDER BY id').all(),
+  list: () => db.prepare('SELECT id, username, name, role, created FROM users ORDER BY id').all(),
+  setRole: (username, role) => db.prepare('UPDATE users SET role = ? WHERE username = ?').run(role, username.toLowerCase().trim()).changes > 0,
   add(username, name, pw) {
     db.prepare('INSERT INTO users (username, name, pass, created) VALUES (?, ?, ?, ?)').run(username.toLowerCase().trim(), name.trim(), hashPassword(pw), now());
   },
@@ -70,6 +73,11 @@ const users = {
     const r = db.prepare('UPDATE users SET pass = ? WHERE username = ?').run(hashPassword(pw), username.toLowerCase().trim());
     if (r.changes) db.prepare('DELETE FROM sessions WHERE user_id = (SELECT id FROM users WHERE username = ?)').run(username.toLowerCase().trim());
     return r.changes > 0;
+  },
+  // quien cambia su propia contraseña se queda dentro; sus otros celulares salen
+  changeOwnPassword(id, pw, keepHash) {
+    db.prepare('UPDATE users SET pass = ? WHERE id = ?').run(hashPassword(pw), id);
+    db.prepare('DELETE FROM sessions WHERE user_id = ? AND hash <> ?').run(id, keepHash);
   },
   remove: (username) => db.prepare('DELETE FROM users WHERE username = ?').run(username.toLowerCase().trim()).changes > 0,
   // Siempre corre scrypt (aunque el usuario no exista) para no revelar qué usuarios existen
@@ -90,10 +98,10 @@ const sessions = {
   },
   user(token) {
     if (!token) return null;
-    const r = db.prepare('SELECT u.id, u.username, u.name, s.seen FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.hash = ?').get(sha(token));
+    const r = db.prepare('SELECT u.id, u.username, u.name, u.role, s.seen FROM sessions s JOIN users u ON u.id = s.user_id WHERE s.hash = ?').get(sha(token));
     if (!r) return null;
     if (Date.now() - Date.parse(r.seen) > 3600e3) db.prepare('UPDATE sessions SET seen = ? WHERE hash = ?').run(now(), sha(token));
-    return { id: r.id, username: r.username, name: r.name };
+    return { id: r.id, username: r.username, name: r.name, role: r.role, hash: sha(token) };
   },
   destroy: (token) => token && db.prepare('DELETE FROM sessions WHERE hash = ?').run(sha(token)),
   // las que no se usan en 1 año se borran

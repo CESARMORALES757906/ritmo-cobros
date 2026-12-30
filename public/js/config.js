@@ -1,6 +1,6 @@
 // Versión y archivos de la app (los usa la página y el service worker).
 // Para publicar una versión nueva usa:  node tools/bump.js <versión>  (cambia aquí y en sw.js)
-self.APP_VERSION = '0.5.1';
+self.APP_VERSION = '0.6.0';
 self.APP_ASSETS = [
   './',
   'index.html',

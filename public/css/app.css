@@ -438,3 +438,5 @@ button.cl { border: 0; cursor: pointer; font: 650 13px/1.4 inherit; font-family:
 .modal.tall { height: calc(var(--vvh, 100vh) * .95); }
 body:has(#q:focus) .wrap, body:has(#q:not(:placeholder-shown)) .wrap { padding-bottom: 70vh; }
 body.kb .tabbar { display: none; }
+.payrow .pay.quit { background: #fee2e2; color: #b91c1c; }
+#usersbox .row.static { cursor: default; }

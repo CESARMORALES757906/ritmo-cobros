@@ -3,6 +3,7 @@
 //   node server/usuarios.js agregar <usuario> "<Nombre visible>" [contraseña]
 //   node server/usuarios.js contrasena <usuario> [contraseña]      (cierra sus sesiones abiertas)
 //   node server/usuarios.js quitar <usuario>
+//   node server/usuarios.js rol <usuario> <owner|support|user>
 // Si no das contraseña se inventa una segura y se muestra una sola vez.
 'use strict';
 const crypto = require('node:crypto');
@@ -30,6 +31,8 @@ if (cmd === 'lista') {
   console.log(`Listo. Usuario: ${user.toLowerCase()}  Contraseña nueva: ${pw}`);
 } else if (cmd === 'quitar' && user) {
   console.log(users.remove(user) ? 'Usuario quitado.' : 'No existe ese usuario.');
+} else if (cmd === 'rol' && user && ['owner', 'support', 'user'].includes(a)) {
+  console.log(users.setRole(user, a) ? `Listo: ${user.toLowerCase()} ahora es ${a}.` : 'No existe ese usuario.');
 } else {
-  console.log('Uso:\n  node server/usuarios.js lista\n  node server/usuarios.js agregar <usuario> "<Nombre>" [contraseña]\n  node server/usuarios.js contrasena <usuario> [contraseña]\n  node server/usuarios.js quitar <usuario>');
+  console.log('Uso:\n  node server/usuarios.js lista\n  node server/usuarios.js agregar <usuario> "<Nombre>" [contraseña]\n  node server/usuarios.js contrasena <usuario> [contraseña]\n  node server/usuarios.js quitar <usuario>\n  node server/usuarios.js rol <usuario> <owner|support|user>');
 }

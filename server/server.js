@@ -11,6 +11,7 @@ const PUBLIC = path.join(__dirname, '..', 'public');
 const COOKIE = 'ritmo_s';
 const MAX_BODY = 5 * 1024 * 1024;
 const PAGE = 3000;
+const MAX_USERS = 5; // sin contar la cuenta de soporte
 
 // Tipos de operación que acepta el servidor (la app hace el resto)
 const OP_TYPES = new Set([
@@ -104,6 +105,45 @@ async function api(req, res, url) {
   }
 
   if (p === '/api/me' && req.method === 'GET') return send(res, 200, { user: { username: me.username, name: me.name }, epoch: getMeta('epoch') });
+
+  // Cambiar mi propia contraseña
+  if (p === '/api/password' && req.method === 'POST') {
+    const ip = clientIp(req);
+    if (tooManyFails(ip)) return send(res, 429, { error: 'Demasiados intentos. Espera 15 minutos.' });
+    const { current, password } = await readBody(req);
+    if (!users.verify(me.username, String(current || ''))) { addFail(ip); return send(res, 400, { error: 'La contraseña actual no es correcta' }); }
+    if (typeof password !== 'string' || password.length < 8 || password.length > 100) return send(res, 400, { error: 'La contraseña nueva debe tener al menos 8 caracteres' });
+    users.changeOwnPassword(me.id, password, me.hash);
+    log('contraseña cambiada', me.username);
+    return send(res, 200, { ok: true });
+  }
+
+  // Usuarios: solo el dueño (y soporte). La cuenta de soporte nunca sale ni se puede tocar desde aquí.
+  if (p === '/api/users' || p === '/api/users/remove') {
+    if (me.role !== 'owner' && me.role !== 'support') return send(res, 403, { error: 'Solo el dueño puede administrar usuarios' });
+    const visible = () => users.list().filter((u) => u.role !== 'support').map((u) => ({ username: u.username, name: u.name, role: u.role }));
+    if (p === '/api/users' && req.method === 'GET') return send(res, 200, { users: visible(), max: MAX_USERS });
+    if (req.method !== 'POST') return send(res, 404, { error: 'not found' });
+    const body = await readBody(req);
+    const username = String(body.username || '').toLowerCase().trim();
+    if (p === '/api/users') {
+      const name = String(body.name || '').trim().slice(0, 40);
+      const pw = typeof body.password === 'string' ? body.password : '';
+      if (visible().length >= MAX_USERS) return send(res, 400, { error: `Ya hay ${MAX_USERS} usuarios. Quita uno para agregar otro.` });
+      if (!/^[a-z0-9._-]{3,30}$/.test(username)) return send(res, 400, { error: 'Usuario: de 3 a 30 letras o números, sin espacios ni acentos' });
+      if (!name) return send(res, 400, { error: 'Escribe su nombre' });
+      if (pw.length < 8 || pw.length > 100) return send(res, 400, { error: 'La contraseña debe tener al menos 8 caracteres' });
+      if (users.byName(username)) return send(res, 400, { error: 'Ese usuario ya existe' });
+      users.add(username, name, pw);
+      log('usuario agregado', username, 'por', me.username);
+    } else {
+      const u = users.byName(username);
+      if (!u || u.role !== 'user') return send(res, 400, { error: 'Ese usuario no se puede quitar' });
+      users.remove(username);
+      log('usuario quitado', username, 'por', me.username);
+    }
+    return send(res, 200, { users: visible(), max: MAX_USERS });
+  }
 
   // Sincronizar: el celular manda sus cambios pendientes y recibe los que le faltan
   if (p === '/api/sync' && req.method === 'POST') {
