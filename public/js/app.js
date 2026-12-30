@@ -338,28 +338,9 @@
         <div>Inventario de bebidas y ropa</div>
         <div>Excel y PDF de tus cuentas</div>
       </div>
-      ${Store.me.role === 'user' ? '' : '<button class="btn big light" id="demo">Ver con datos de ejemplo</button>'}
-      <button class="btn big clear" id="empty">Empezar desde cero</button>
+      <button class="btn big clear" id="empty">Empezar</button>
     </div>`;
-    if ($('#demo')) $('#demo').onclick = () => loadDemo(false);
     $('#empty').onclick = () => { localStorage.setItem('ritmo.welcomed', '1'); document.body.classList.remove('welcome-on'); go('hoy'); };
-  }
-
-  async function loadDemo(ask) {
-    if (ask && !(await confirmBox('¿Cargar datos de ejemplo?', '<p>Se <b>borrará todo</b> lo que hay en el servidor (para los dos dueños) y se pondrán datos inventados.</p>', 'Borrar y cargar ejemplo', true))) return;
-    try {
-      toast('Cargando ejemplo…');
-      await Sync.reset();
-      await Sync.now();
-      Store.enqueue(Seed.build(U.key(), Store.me.name));
-      await Sync.now();
-      localStorage.setItem('ritmo.welcomed', '1');
-      document.body.classList.remove('welcome-on');
-      go('hoy');
-      toast('Datos de ejemplo cargados');
-    } catch (e) {
-      info('No se pudo', `<p>${e.status ? esc(e.message) : 'Para esto se necesita internet.'}</p>`);
-    }
   }
 
   // ================= Hoy =================
@@ -1280,7 +1261,6 @@
     const st = P();
     app.innerHTML = `<header class="top"><button class="icon-btn" data-go="hoy" aria-label="Atrás">${ICON.left}</button><h1 style="font-size:22px">Ajustes</h1></header>
       <div class="wrap">
-        ${S().meta.demo ? `<div class="banner"><span class="e">${ICON.spark}</span><div><b>Estás viendo datos de ejemplo</b>Cuando quieran usarla de verdad, bórrenlos abajo.</div></div>` : ''}
         <div class="section first"><h2>Precios</h2></div>
         <div class="card">
           <div class="set"><h3>Clase suelta</h3><p>Lo que cuesta una clase (y lo que queda a deber quien viene sin saldo).</p>${stepper('pc', money(st.priceClass))}</div>
@@ -1299,7 +1279,6 @@
         <div id="datosbox" hidden>
         <div class="section"><h2>Datos</h2></div>
         <div class="card">
-          <div class="set"><h3>Datos de ejemplo</h3><p>Borra todo y carga 2 meses de clases inventadas.</p><button class="btn block" id="demo">Cargar ejemplo</button></div>
           <div class="set"><h3>Borrar todo</h3><p>Deja la app vacía para empezar a usarla de verdad. Se borra para todos los usuarios.</p><button class="btn danger block" id="wipe">Borrar todos los datos</button></div>
         </div>
         </div>
@@ -1331,7 +1310,6 @@
       await Sync.logout();
       render();
     };
-    $('#demo').onclick = () => loadDemo(true);
     $('#wipe').onclick = async () => {
       if (!(await confirmBox('¿Borrar todo?', '<p>Se borrarán alumnas, asistencias, saldo, instructores, inventario y gastos <b>del servidor</b>, para todos los usuarios. El servidor guarda un respaldo antes de borrar.</p>', 'Borrar todo', true))) return;
       try {
