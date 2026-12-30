@@ -56,6 +56,32 @@
     toastTimer = setTimeout(() => t.classList.remove('show'), 2600);
   }
 
+  // Con el teclado abierto solo queda visible una parte de la pantalla: las ventanas se ajustan a esa parte.
+  const vv = window.visualViewport;
+  let fullH = 0, fullW = 0;
+  function fitKeyboard() {
+    const h = vv ? vv.height : window.innerHeight;
+    if (window.innerWidth !== fullW) { fullW = window.innerWidth; fullH = 0; }
+    fullH = Math.max(fullH, h);
+    document.documentElement.style.setProperty('--vvh', h + 'px');
+    document.documentElement.style.setProperty('--vvt', (vv ? vv.offsetTop : 0) + 'px');
+    const typing = /^(INPUT|TEXTAREA)$/.test((document.activeElement || {}).tagName);
+    document.body.classList.toggle('kb', typing && h < fullH * 0.8);
+  }
+  if (vv) { vv.addEventListener('resize', fitKeyboard); vv.addEventListener('scroll', fitKeyboard); }
+  window.addEventListener('resize', fitKeyboard);
+  document.addEventListener('focusin', (e) => {
+    const el = e.target;
+    if (!el.matches('input[type="text"], input[type="search"], input[type="number"], input[type="password"]')) return;
+    setTimeout(() => {
+      fitKeyboard();
+      if (el.id === 'q') window.scrollTo({ top: el.getBoundingClientRect().top + window.scrollY - 10 }); // Hoy: la barra sube para ver los resultados
+      else if (el.closest('.modal') && !el.closest('.search')) el.scrollIntoView({ block: 'center' });
+    }, 350);
+  });
+  document.addEventListener('focusout', () => setTimeout(fitKeyboard, 100));
+  fitKeyboard();
+
   function modal({ title, html = '', buttons = [], onOpen, cls = '' }) {
     const x = buttons.some((b) => b.label === 'Cerrar');
     return new Promise((resolve) => {
@@ -702,6 +728,7 @@
     const list = S().students.slice().sort((a, b) => a.name.localeCompare(b.name, 'es'));
     const r = await modal({
       title: slotLabel(sl),
+      cls: 'tall',
       html: `<div class="search inmodal rs">${ICON.search}<input id="rq" type="search" placeholder="Buscar o agregar alumna…" autocomplete="off" autocapitalize="words"></div><div class="pres" id="rl"></div>`,
       buttons: [{ label: 'Cerrar', cls: 'ghost', value: null }],
       onOpen: (w, close) => {
@@ -970,6 +997,7 @@
     let q = '';
     return modal({
       title,
+      cls: 'tall',
       html: `<div class="search inmodal">${ICON.search}<input id="pq" type="search" placeholder="Nombre de la alumna…" autocomplete="off" autocapitalize="words"></div><div id="pres" class="pres"></div>`,
       buttons: [{ label: 'Cancelar', cls: 'ghost', value: null }],
       onOpen: (w, close) => {
